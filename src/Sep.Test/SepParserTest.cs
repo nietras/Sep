@@ -265,6 +265,49 @@ public class SepParserTest
         return text.Length;
     }
 
+    [TestMethod]
+    [DynamicData(nameof(Parsers))]
+    public void SepParserTest_ParseColEnds_DenseSeparatorsAtBlockBoundaries(object parserObject)
+    {
+        Contract.Assume(parserObject is not null);
+        var parser = (ISepParser)parserObject;
+        foreach (var separatorCount in new[] { 1, 15, 16, 17, 31, 32, 33, 63, 64, 65 })
+        {
+            for (var offset = 0; offset < 32; ++offset)
+            {
+                _chars.AsSpan().Clear();
+                _colEndsOrColInfos.AsSpan().Fill(-42);
+                var text = new string('a', offset) + new string(';', separatorCount) + "\r\nlast;row\n";
+                var state = _state;
+                state._charsDataEnd = FillChars(text);
+                state._charsParseStart = offset;
+                state._parsingRowCharsStartIndex = offset;
+                state._parsingRowColEndsOrInfosStartIndex = 0;
+                state._parsingRowColCount = 0;
+                state._parsingLineNumber = 3;
+                state._parsedRowsCount = 0;
+                _colEndsOrColInfos[0] = offset - 1;
+
+                parser.ParseColEnds(state);
+
+                Assert.AreEqual(2, state._parsedRowsCount);
+                Assert.AreEqual(new SepRowInfo(4, separatorCount + 1), state._parsedRows[0]);
+                Assert.AreEqual(new SepRowInfo(5, 2), state._parsedRows[1]);
+                Assert.AreEqual(offset - 1, _colEndsOrColInfos[0]);
+                for (var i = 0; i <= separatorCount; ++i)
+                {
+                    Assert.AreEqual(offset + i, _colEndsOrColInfos[i + 1]);
+                }
+                var secondRowStart = offset + separatorCount + 2;
+                Assert.AreEqual(secondRowStart - 1, _colEndsOrColInfos[separatorCount + 2]);
+                Assert.AreEqual(secondRowStart + 4, _colEndsOrColInfos[separatorCount + 3]);
+                Assert.AreEqual(secondRowStart + 8, _colEndsOrColInfos[separatorCount + 4]);
+                Assert.AreEqual(0, state._parsingRowColCount);
+                Assert.AreEqual(0, parser.QuoteCount);
+            }
+        }
+    }
+
     record struct Expected(int[] ColEnds, int NextStart, int RowLineEndingOffset, int LineNumber);
 
     record ExpectedParsedRow(int[] ColEnds, int LineNumberTo);

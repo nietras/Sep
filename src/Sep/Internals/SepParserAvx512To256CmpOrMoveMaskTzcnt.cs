@@ -2,6 +2,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using static System.Runtime.CompilerServices.Unsafe;
 using static nietras.SeparatedValues.SepDefaults;
 using static nietras.SeparatedValues.SepParseMask;
@@ -124,8 +126,19 @@ SepParserAvx512To256CmpOrMoveMaskTzcnt : ISepParser
                 // Combine mask mismatch and quote state without overflowing a full-width mask.
                 if (((separatorsMask ^ specialCharMask) | quoteCount) == 0)
                 {
-                    colInfosRefCurrent = ref ParseSeparatorsMask<TColInfo, TColInfoMethods>(
-                        separatorsMask, charsIndex, ref colInfosRefCurrent);
+#if NET10_0_OR_GREATER
+                    if (typeof(TColInfo) == typeof(int) && Avx512Vbmi2.IsSupported)
+                    {
+                        var separators = Vector512.Equals(v, Vector512.Create((ushort)separator));
+                        colInfosRefCurrent = ref As<int, TColInfo>(ref ParseSeparatorsMaskCompressed(
+                            separators, (uint)separatorsMask, charsIndex, ref As<TColInfo, int>(ref colInfosRefCurrent)));
+                    }
+                    else
+#endif
+                    {
+                        colInfosRefCurrent = ref ParseSeparatorsMask<TColInfo, TColInfoMethods>(
+                            separatorsMask, charsIndex, ref colInfosRefCurrent);
+                    }
                 }
                 else
                 {

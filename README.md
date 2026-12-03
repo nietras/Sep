@@ -44,7 +44,8 @@ enable this see [SepReaderOptions](#sepreaderoptions) and
 
 **🚀 Fast** - blazing fast with both architecture specific and cross-platform
 SIMD vectorized parsing incl. 64/128/256/512-bit paths e.g. AVX2, AVX-512 (.NET
-8.0+), NEON. Uses a built-in floating point parser derived from
+8.0+), NEON. On .NET 10.0+ with AVX-512 VBMI2, unquoted separator-only blocks
+use vector compression to extract column ends in bulk. Uses a built-in floating point parser derived from
 [fast_float](https://github.com/fastfloat/fast_float) and
 [CsvHelper](https://github.com/JoshClose/CsvHelper), replacing
 [csFastFloat](https://github.com/CarlVerret/csFastFloat), with .NET fallbacks.

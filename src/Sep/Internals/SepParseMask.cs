@@ -230,7 +230,6 @@ static partial class SepParseMask
             if (c != Quote) { goto RETURN; }
         }
         if (c == separator) { goto ADDCOLEND; }
-
         if (c == CarriageReturn)
         {
             // If \r=CR, we should always be able to look 1 ahead, and if char not valid should not be \n=LF
@@ -360,7 +359,6 @@ static partial class SepParseMask
     {
         var c = Add(ref charsRef, relativeIndex);
         if (c == separator) { goto ADDCOLEND; }
-
         if (c == CarriageReturn)
         {
             // If \r=CR, we should always be able to look 1 ahead, and if char not valid should not be \n=LF

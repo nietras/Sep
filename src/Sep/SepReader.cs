@@ -63,7 +63,6 @@ public sealed partial class SepReader : SepReaderState
             var groupSeparator = _cultureInfo!.NumberFormat.NumberGroupSeparator;
             _fastFloatGroupSeparatorOrZero = groupSeparator.Length == 1 ? groupSeparator[0] : '\0';
         }
-
         int? maybeReaderLengthEstimate = TryGetTextReaderLength(_reader, out var longReaderLength)
             // TextReader length can be greater than int.MaxValue so have to
             // constrain it to avoid overflow.
@@ -95,7 +94,6 @@ public sealed partial class SepReader : SepReaderState
         {
             return '\0';
         }
-
         var format = culture.NumberFormat;
         var decimalSeparator = format.NumberDecimalSeparator;
         var groupSeparator = format.NumberGroupSeparator;
@@ -104,17 +102,14 @@ public sealed partial class SepReader : SepReaderState
         {
             return '\0';
         }
-
         var separator = decimalSeparator[0];
         if (separator == '\0' || char.IsWhiteSpace(separator) || IsFastFloatSyntax(separator) ||
             (groupSeparator.Length == 1 && (groupSeparator[0] == separator || IsFastFloatSyntax(groupSeparator[0]))))
         {
             return '\0';
         }
-
         return separator;
     }
-
     static bool IsFastFloatSyntax(char c) => (uint)(c - '0') <= 9 || c is '+' or '-' or 'e' or 'E';
 
     public bool IsEmpty { get; private set; }

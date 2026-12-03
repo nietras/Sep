@@ -1,4 +1,4 @@
-#if NET10_0_OR_GREATER
+﻿#if NET10_0_OR_GREATER
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -17,7 +17,6 @@ public partial class SepParseMaskTest
         {
             Assert.Inconclusive("AVX-512 VBMI2 is required.");
         }
-
         Span<ushort> separators = stackalloc ushort[32];
         Span<int> colEnds = stackalloc int[35];
         for (uint mask = 1; mask <= ushort.MaxValue; ++mask)
@@ -39,7 +38,6 @@ public partial class SepParseMaskTest
             AssertCompressedMask(mask, separators, colEnds);
         }
     }
-
     static void AssertCompressedMask(uint mask, Span<ushort> separators, Span<int> colEnds)
     {
         for (var i = 0; i < separators.Length; ++i)

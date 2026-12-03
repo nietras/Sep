@@ -453,7 +453,6 @@ public class SepParserTest
             }
         }
     }
-
     record struct Expected(int[] ColEnds, int NextStart, int RowLineEndingOffset, int LineNumber);
 
     record ExpectedParsedRow(int[] ColEnds, int LineNumberTo);

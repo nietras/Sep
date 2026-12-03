@@ -86,7 +86,6 @@ static partial class SepFastFloat
         ref var p = ref MemoryMarshal.GetReference(s);
         nint len = s.Length;
         if (len == 0) { goto Invalid; }
-
         nint i = 0;
         var negative = false;
         uint c = CodeUnit(ref p, i);
@@ -95,7 +94,6 @@ static partial class SepFastFloat
             do
             {
                 if (++i == len) { goto Invalid; }
-
                 c = CodeUnit(ref p, i);
             }
             while (IsAsciiWhitespace(c));
@@ -110,7 +108,6 @@ static partial class SepFastFloat
             i = 1;
         }
         else if (c == '+') { i = 1; }
-
         // Integer part (usually short: a plain loop is cheapest).
         var start = i;
         var w = 0UL;
@@ -118,7 +115,6 @@ static partial class SepFastFloat
         {
             var d = CodeUnit(ref p, i) - (ulong)'0';
             if (d > 9) { break; }
-
             w = w * 10 + d; // may wrap with more than 19 digits, which go to the slow path
             i++;
         }
@@ -137,7 +133,6 @@ static partial class SepFastFloat
                 {
                     var d = CodeUnit(ref p, i) - (ulong)'0';
                     if (d > 9) { break; }
-
                     w = w * 10 + d;
                     i++;
                 }
@@ -148,13 +143,11 @@ static partial class SepFastFloat
         if (digits == 0)
         {
             if (allowSpecial) { return TryParseSpecial(s, out value); }
-
             goto Invalid;
         }
         if (i < len)
         {
             if ((CodeUnit(ref p, i) | 0x20) != 'e') { goto Invalid; }
-
             i++;
             var negativeExponent = false;
             if (i < len)
@@ -168,13 +161,11 @@ static partial class SepFastFloat
                 else if (c == '+') { i++; }
             }
             if (i >= len) { goto Invalid; }
-
             var e = 0L;
             do
             {
                 var d = CodeUnit(ref p, i) - (ulong)'0';
                 if (d > 9) { goto Invalid; }
-
                 if (e < 0x10000000)
                 {
                     e = e * 10 + (long)d; // saturate: anything this large is zero or infinity anyway
@@ -185,7 +176,6 @@ static partial class SepFastFloat
             q += negativeExponent ? -e : e;
         }
         if (digits > 19) { return TryParseLong(s, start, digits, q, decimalSeparator, negative, out value); }
-
         // Clinger's fast path: w and 10^|q| are exact doubles, so a single correctly rounded operation gives the
         // correctly rounded double.
         if (w <= (1UL << 53) && (ulong)(q + 22) <= 44)
@@ -194,7 +184,6 @@ static partial class SepFastFloat
             ref var pow10 = ref MemoryMarshal.GetReference(DoublePowersOfTen);
             if (q < 0) { d /= Unsafe.Add(ref pow10, (nint)(-q)); }
             else { d *= Unsafe.Add(ref pow10, (nint)q); }
-
             if (typeof(T) == typeof(double))
             {
                 value = Unsafe.BitCast<double, T>(negative ? -d : d);
@@ -261,13 +250,11 @@ static partial class SepFastFloat
             else if (digits != 0 && CodeUnit(ref p, i) == groupSeparator)
             {
                 if (++i == len || CodeUnit(ref p, i) - (ulong)'0' > 9) { goto Invalid; }
-
                 grouped = true;
             }
             else { break; }
         }
         if (!grouped || digits > 19) { goto Invalid; }
-
         var q = 0L;
         if (i < len && CodeUnit(ref p, i) == decimalSeparator)
         {
@@ -279,20 +266,17 @@ static partial class SepFastFloat
                 {
                     var d = CodeUnit(ref p, i) - (ulong)'0';
                     if (d > 9) { break; }
-
                     w = w * 10 + d;
                     i++;
                 }
             }
             digits += i - fractionStart;
             if (digits > 19) { goto Invalid; }
-
             q = fractionStart - i;
         }
         if (i < len)
         {
             if ((CodeUnit(ref p, i) | 0x20) != 'e') { goto Invalid; }
-
             i++;
             var negativeExponent = false;
             if (i < len && CodeUnit(ref p, i) is '-' or '+')
@@ -301,15 +285,12 @@ static partial class SepFastFloat
                 i++;
             }
             if (i == len) { goto Invalid; }
-
             var e = 0L;
             do
             {
                 var d = CodeUnit(ref p, i) - (ulong)'0';
                 if (d > 9) { goto Invalid; }
-
                 if (e < 0x10000000) { e = e * 10 + (long)d; }
-
                 i++;
             }
             while (i < len);
@@ -382,7 +363,6 @@ static partial class SepFastFloat
                 ref var first = ref Unsafe.As<char, ushort>(ref Unsafe.Add(ref p, i));
                 var digits = Vector128.LoadUnsafe(ref first) - Vector128.Create((ushort)'0');
                 if (Vector128.GreaterThanAny(digits, Vector128.Create((ushort)9))) { break; }
-
                 var packed = Vector128.Narrow(digits, Vector128<ushort>.Zero).AsUInt64().GetElement(0);
                 m = m * 100000000 + ConvertEightDigits(packed);
                 i += 8;
@@ -392,7 +372,6 @@ static partial class SepFastFloat
         {
             var d = Unsafe.Add(ref p, i) - (ulong)'0';
             if (d > 9) { break; }
-
             m = m * 10 + d;
             i++;
         }
@@ -421,14 +400,12 @@ static partial class SepFastFloat
         if (typeof(T) == typeof(double))
         {
             if (negative) { bits |= 1UL << 63; }
-
             value = Unsafe.BitCast<ulong, T>(bits);
         }
         else
         {
             var b = (uint)bits;
             if (negative) { b |= 1U << 31; }
-
             value = Unsafe.BitCast<uint, T>(b);
         }
         return true;
@@ -450,12 +427,10 @@ static partial class SepFastFloat
         {
             var c = CodeUnit(ref p, i++);
             if (c == decimalSeparator) { continue; }
-
             if (c != '0') { i--; break; }
             leading++;
         }
         if (leading == digits) { return Finish(0, negative, out value); }
-
         var significant = digits - leading;
         var wanted = significant < 19 ? significant : 19;
         nint taken = 0;
@@ -480,7 +455,6 @@ static partial class SepFastFloat
             {
                 var c = CodeUnit(ref p, i);
                 if (c == decimalSeparator || c == '0') { continue; }
-
                 if (c - '0' > 9)
                 {
                     break; // exponent
@@ -528,7 +502,6 @@ static partial class SepFastFloat
         where TChar : unmanaged
     {
         if (s.Length != ascii.Length) { return false; }
-
         ref var p = ref MemoryMarshal.GetReference(s);
         for (var i = 0; i < ascii.Length; i++)
         {
@@ -543,9 +516,7 @@ static partial class SepFastFloat
     static ulong ComputeDouble(long q, ulong w)
     {
         if (w == 0 || q < DoubleSmallestPowerOfTen) { return 0; }
-
         if (q > DoubleLargestPowerOfTen) { return DoubleInfinityBits; }
-
         var lz = BitOperations.LeadingZeroCount(w);
         w <<= lz;
         ref var entry = ref Unsafe.Add(ref MemoryMarshal.GetReference(PowersOfFive), (nint)(q - SmallestPowerOfFive) * 2);
@@ -566,7 +537,6 @@ static partial class SepFastFloat
         {
             // Subnormal (or zero). Halfway ties cannot occur this far from 10^0, so round half up.
             if (-power2 + 1 >= 64) { return 0; }
-
             mantissa >>= -power2 + 1;
             mantissa += mantissa & 1;
             mantissa >>= 1;
@@ -591,9 +561,7 @@ static partial class SepFastFloat
     static ulong ComputeSingle(long q, ulong w)
     {
         if (w == 0 || q < SingleSmallestPowerOfTen) { return 0; }
-
         if (q > SingleLargestPowerOfTen) { return SingleInfinityBits; }
-
         var lz = BitOperations.LeadingZeroCount(w);
         w <<= lz;
         ref var entry = ref Unsafe.Add(ref MemoryMarshal.GetReference(PowersOfFive), (nint)(q - SmallestPowerOfFive) * 2);
@@ -612,7 +580,6 @@ static partial class SepFastFloat
         if (power2 <= 0)
         {
             if (-power2 + 1 >= 64) { return 0; }
-
             mantissa >>= -power2 + 1;
             mantissa += mantissa & 1;
             mantissa >>= 1;

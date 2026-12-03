@@ -161,7 +161,6 @@ public class SepFastFloatTest
                         for (var position = 1; position < integer.Length; position++)
                         {
                             if (integer.Length + fractionDigits > 19) { continue; }
-
                             var grouped = integer.Insert(position, group.ToString());
                             foreach (var groupedInteger in new[]
                             {
@@ -234,7 +233,6 @@ public class SepFastFloatTest
         {
             var group = (char)c;
             if (group is '.' or '+' or '-' or 'e' or 'E' || (uint)(group - '0') <= 9) { continue; }
-
             culture.NumberFormat.NumberGroupSeparator = group.ToString();
             var text = $"12{group}345.67";
             var expectedDouble = double.TryParse(text, Styles, culture, out var d);
@@ -274,7 +272,6 @@ public class SepFastFloatTest
             Assert.AreEqual(supported, okF16, text);
             Assert.AreEqual(supported, okF8, text);
             if (!supported) { continue; }
-
             var d = BitConverter.DoubleToInt64Bits(double.Parse(text, Styles, Invariant));
             var f = BitConverter.SingleToInt32Bits(float.Parse(text, Styles, Invariant));
             Assert.AreEqual(d, BitConverter.DoubleToInt64Bits(d16), text);
@@ -361,7 +358,6 @@ public class SepFastFloatTest
         {
             var source = BitConverter.Int64BitsToDouble(rng.NextInt64(long.MinValue, long.MaxValue));
             if (!double.IsFinite(source)) { return; }
-
             Span<byte> bytes = stackalloc byte[128];
             Assert.IsTrue(source.TryFormat(bytes, out var length, rng.Next(2) == 0 ? "R" : "E16", Invariant));
             var utf8 = bytes.Slice(0, length);
@@ -930,7 +926,6 @@ public class SepFastFloatTest
             Span<byte> buffer = stackalloc byte[512];
             var d = BitConverter.Int64BitsToDouble(rng.NextInt64(long.MinValue, long.MaxValue));
             if (!double.IsFinite(d)) { return; }
-
             foreach (var format in RoundTripDoubleFormats)
             {
                 Assert.IsTrue(d.TryFormat(buffer, out var n, format, Invariant));
@@ -1008,7 +1003,6 @@ public class SepFastFloatTest
             foreach (var d in nearby)
             {
                 if (!double.IsFinite(d) || d <= 0) { continue; }
-
                 foreach (var format in RoundTripDoubleFormats)
                 {
                     for (var sign = 0; sign < 2; sign++)
@@ -1021,7 +1015,6 @@ public class SepFastFloatTest
             }
             var rng = new Random(k + 5000);
             if (p > double.Epsilon) { CheckDoubleHalfway(Math.BitDecrement(p), rng, local); }
-
             CheckDoubleHalfway(p, rng, local);
             return local;
         }, failures.Merge);
@@ -1068,18 +1061,15 @@ public class SepFastFloatTest
                 odd -= odd % (2 * five);
                 odd += five;
                 if (odd < (BigInteger)(1UL << 53) || odd >= (BigInteger)(1UL << 54)) { continue; }
-
                 m = (ulong)((odd - 1) / 2);
             }
             (var digits, var exp10) = ExactDecimal(2 * (BigInteger)m + 1, e - 1);
             (digits, exp10) = StripTrailingZeros(digits, exp10);
             if (digits.Length > 19) { continue; }
-
             found++;
             var lo = Math.ScaleB((double)m, e);
             var hi = Math.ScaleB((double)(m + 1), e);
             if (!double.IsFinite(hi) || lo < 2.2250738585072014E-308) { continue; }
-
             var even = (m & 1) == 0 ? lo : hi;
             var written = Encoding.UTF8.GetBytes(FormatDecimal(digits, exp10, rng.Next(3)), buffer);
             var utf8 = buffer.Slice(0, written);
@@ -1104,7 +1094,6 @@ public class SepFastFloatTest
             Span<byte> buffer = stackalloc byte[512];
             var x = BitConverter.Int32BitsToSingle(rng.Next(int.MinValue, int.MaxValue));
             if (!float.IsFinite(x)) { return; }
-
             foreach (var format in RoundTripSingleFormats)
             {
                 Assert.IsTrue(x.TryFormat(buffer, out var n, format, Invariant));
@@ -1140,7 +1129,6 @@ public class SepFastFloatTest
             {
                 var x = BitConverter.UInt32BitsToSingle((uint)(index * Stride));
                 if (!float.IsFinite(x)) { continue; }
-
                 Assert.IsTrue(x.TryFormat(buffer, out var n, "R", Invariant));
                 CheckSingle(buffer.Slice(0, n), local);
                 Assert.IsTrue(x.TryFormat(buffer, out n, "E8", Invariant));
@@ -1196,7 +1184,6 @@ public class SepFastFloatTest
             foreach (var x in nearby)
             {
                 if (!float.IsFinite(x) || x <= 0) { continue; }
-
                 foreach (var format in RoundTripSingleFormats)
                 {
                     for (var sign = 0; sign < 2; sign++)
@@ -1209,7 +1196,6 @@ public class SepFastFloatTest
             }
             var rng = new Random(k + 7000);
             if (p > float.Epsilon) { CheckSingleHalfway(MathF.BitDecrement(p), rng, local); }
-
             CheckSingleHalfway(p, rng, local);
             return local;
         }, failures.Merge);
@@ -1248,17 +1234,14 @@ public class SepFastFloatTest
                 odd -= odd % (2 * five);
                 odd += five;
                 if (odd < (1 << 24) || odd >= (1 << 25)) { continue; }
-
                 m = (uint)((odd - 1) / 2);
             }
             (var digits, var exp10) = ExactDecimal(2 * (BigInteger)m + 1, e - 1);
             (digits, exp10) = StripTrailingZeros(digits, exp10);
             if (digits.Length > 19) { continue; }
-
             var lo = MathF.ScaleB(m, e);
             var hi = MathF.ScaleB(m + 1, e);
             if (!float.IsFinite(hi) || lo < 1.17549435E-38f) { continue; }
-
             found++;
             var even = (m & 1) == 0 ? lo : hi;
             var written = Encoding.UTF8.GetBytes(FormatDecimal(digits, exp10, rng.Next(3)), buffer);
@@ -1332,7 +1315,6 @@ public class SepFastFloatTest
             foreach (var message in other.messages)
             {
                 if (previous++ >= 20) { break; }
-
                 messages.Enqueue(message);
             }
         }
@@ -1484,7 +1466,6 @@ public class SepFastFloatTest
     {
         var buffer = padded ??= new byte[1024];
         if (buffer.Length < s.Length + 32) { padded = buffer = new byte[s.Length + 32]; }
-
         buffer.AsSpan(0, s.Length + 32).Fill((byte)'9');
         s.CopyTo(buffer.AsSpan(16));
 
@@ -1494,7 +1475,6 @@ public class SepFastFloatTest
     {
         var buffer = paddedChars ??= new char[1024];
         if (buffer.Length < s.Length + 32) { paddedChars = buffer = new char[s.Length + 32]; }
-
         buffer.AsSpan(0, s.Length + 32).Fill('9');
         s.CopyTo(buffer.AsSpan(16));
         return buffer.AsSpan(16, s.Length);
@@ -1508,7 +1488,6 @@ public class SepFastFloatTest
     {
         var i = 0;
         if (i < s.Length && (s[i] == '+' || s[i] == '-')) { i++; }
-
         int digits = 0, firstNonZero = -1, lastNonZero = -1;
         var point = false;
         for (; i < s.Length; i++)
@@ -1519,7 +1498,6 @@ public class SepFastFloatTest
                 if (c != '0')
                 {
                     if (firstNonZero < 0) { firstNonZero = digits; }
-
                     lastNonZero = digits;
                 }
                 digits++;
@@ -1528,14 +1506,11 @@ public class SepFastFloatTest
             else { break; }
         }
         if (digits == 0) { return -1; }
-
         if (i < s.Length)
         {
             if (s[i] != 'e' && s[i] != 'E') { return -1; }
-
             i++;
             if (i < s.Length && (s[i] == '+' || s[i] == '-')) { i++; }
-
             var exponentDigits = 0;
             for (; i < s.Length && s[i] >= '0' && s[i] <= '9'; i++)
             {
@@ -1549,7 +1524,6 @@ public class SepFastFloatTest
     static bool IsSpecial(ReadOnlySpan<byte> s)
     {
         if (s.Length != 0 && (s[0] == '+' || s[0] == '-')) { s = s.Slice(1); }
-
         return System.Text.Ascii.EqualsIgnoreCase(s, "infinity"u8) || System.Text.Ascii.EqualsIgnoreCase(s, "nan"u8);
     }
     /// <summary>
@@ -1563,14 +1537,12 @@ public class SepFastFloatTest
         var r = rng.Next(8);
         if (r == 0) { buffer[n++] = (byte)'-'; }
         else if (r == 1) { buffer[n++] = (byte)'+'; }
-
         var digits = rng.Next(1, maxDigits + 1);
         var point = rng.Next(-1, digits + 1); // -1: no decimal point
         var mode = rng.Next(6);
         for (var k = 0; k < digits; k++)
         {
             if (k == point) { buffer[n++] = (byte)'.'; }
-
             var d = mode switch
             {
                 0 => rng.Next(4) == 0 ? rng.Next(10) : 0,       // mostly zeros
@@ -1582,16 +1554,13 @@ public class SepFastFloatTest
             buffer[n++] = (byte)('0' + d);
         }
         if (point == digits) { buffer[n++] = (byte)'.'; }
-
         if (point >= 0 && digits == 0) { buffer[n++] = (byte)'0'; }
-
         if (rng.Next(4) != 0)
         {
             buffer[n++] = rng.Next(2) == 0 ? (byte)'e' : (byte)'E';
             r = rng.Next(3);
             if (r == 0) { buffer[n++] = (byte)'-'; }
             else if (r == 1) { buffer[n++] = (byte)'+'; }
-
             var exponent = rng.Next(40) switch
             {
                 0 => rng.NextInt64(0, long.MaxValue),
@@ -1624,13 +1593,11 @@ public class SepFastFloatTest
                 return n + 1;
             case 1: // replace
                 if (at == n) { return n; }
-
                 buffer[at] = c;
 
                 return n;
             default: // delete
                 if (at == n) { return n; }
-
                 buffer.Slice(at + 1, n - at - 1).CopyTo(buffer.Slice(at));
 
                 return n - 1;
@@ -1676,7 +1643,6 @@ public class SepFastFloatTest
                 return len == 1 ? $"{digits}E{exp10}" : $"{digits[0]}.{digits.AsSpan(1)}E{exp10 + len - 1:+0;-0}";
             default:
                 if (exp10 >= 0) { return digits + new string('0', exp10); }
-
                 if (-exp10 < len)
                 {
                     return $"{digits.AsSpan(0, len + exp10)}.{digits.AsSpan(len + exp10)}";
@@ -1735,7 +1701,6 @@ public class SepFastFloatTest
         foreach (var n in MidpointDigitLengths)
         {
             if (n >= len) { break; }
-
             var prefix = digits.Substring(0, n);
             yield return FormatDecimal(prefix, exp10 + len - n, rng.Next(3));
             var up = (BigInteger.Parse(prefix, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture);

@@ -595,11 +595,9 @@ public class SepReaderState : IDisposable
                 return true;
             }
         }
-
         value = default!;
         return false;
     }
-
     [MethodImpl(MethodImplOptions.NoInlining)]
     static bool TryParseGroupedFastFloat<T>(ReadOnlySpan<char> span, char decimalSeparator, char groupSeparator, out T value)
     {
@@ -615,11 +613,9 @@ public class SepReaderState : IDisposable
             value = Unsafe.As<double, T>(ref d);
             return true;
         }
-
         value = default!;
         return false;
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal string? TryGetStaticallyCachedString(ReadOnlySpan<char> span)
     {

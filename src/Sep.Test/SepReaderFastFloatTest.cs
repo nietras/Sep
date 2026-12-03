@@ -392,7 +392,6 @@ public class SepReaderFastFloatTest
             Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedDouble), BitConverter.DoubleToInt64Bits(col.Parse<double>()), text);
         }
         else { Assert.ThrowsExactly<FormatException>(() => reader.Current[0].Parse<double>(), text); }
-
         if (expectedSingleOk)
         {
             Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingle), BitConverter.SingleToInt32Bits(nullableSingle!.Value), text);

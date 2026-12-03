@@ -228,6 +228,101 @@ internal static partial class FastFloat
 		return false;
 	}
 
+	/// <summary>
+	/// Parses separators between integer digits without copying. Kept off the ungrouped hot path; longer mantissas
+	/// and other grouping syntax are left to the BCL.
+	/// </summary>
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	internal static bool TryParseGrouped<TChar, T>(ReadOnlySpan<TChar> s, char decimalSeparator, char groupSeparator, out T value)
+		where TChar : unmanaged
+		where T : struct
+	{
+		ref var p = ref MemoryMarshal.GetReference(s);
+		nint len = s.Length;
+		nint i = 0;
+		if (groupSeparator == '\0' || groupSeparator == decimalSeparator ||
+			groupSeparator is '+' or '-' or 'e' or 'E' || (uint)(groupSeparator - '0') <= 9 ||
+			(typeof(TChar) == typeof(byte) && groupSeparator > 0x7F)) goto Invalid;
+
+		while (i < len && IsAsciiWhitespace(CodeUnit(ref p, i))) i++;
+		var negative = false;
+		if (i < len && CodeUnit(ref p, i) is '-' or '+')
+		{
+			negative = CodeUnit(ref p, i) == '-';
+			i++;
+		}
+
+		var w = 0UL;
+		nint digits = 0;
+		var grouped = false;
+		while (i < len)
+		{
+			var d = CodeUnit(ref p, i) - (ulong)'0';
+			if (d <= 9)
+			{
+				w = w * 10 + d;
+				digits++;
+				i++;
+			}
+			else if (digits != 0 && CodeUnit(ref p, i) == groupSeparator)
+			{
+				if (++i == len || CodeUnit(ref p, i) - (ulong)'0' > 9) goto Invalid;
+				grouped = true;
+			}
+			else break;
+		}
+		if (!grouped || digits > 19) goto Invalid;
+
+		var q = 0L;
+		if (i < len && CodeUnit(ref p, i) == decimalSeparator)
+		{
+			var fractionStart = ++i;
+			if (len >= 8) i = ParseDigitRun(ref p, i, len, ref w);
+			else
+			{
+				while (i < len)
+				{
+					var d = CodeUnit(ref p, i) - (ulong)'0';
+					if (d > 9) break;
+					w = w * 10 + d;
+					i++;
+				}
+			}
+			digits += i - fractionStart;
+			if (digits > 19) goto Invalid;
+			q = fractionStart - i;
+		}
+
+		if (i < len)
+		{
+			if ((CodeUnit(ref p, i) | 0x20) != 'e') goto Invalid;
+			i++;
+			var negativeExponent = false;
+			if (i < len && CodeUnit(ref p, i) is '-' or '+')
+			{
+				negativeExponent = CodeUnit(ref p, i) == '-';
+				i++;
+			}
+			if (i == len) goto Invalid;
+			var e = 0L;
+			do
+			{
+				var d = CodeUnit(ref p, i) - (ulong)'0';
+				if (d > 9) goto Invalid;
+				if (e < 0x10000000) e = e * 10 + (long)d;
+				i++;
+			}
+			while (i < len);
+			q += negativeExponent ? -e : e;
+		}
+
+		return Finish(typeof(T) == typeof(double) ? ComputeDouble(q, w) : ComputeSingle(q, w), negative, out value);
+
+	Invalid:
+		value = default;
+		return false;
+	}
+
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	private static uint CodeUnit<TChar>(ref TChar p, nint i) where TChar : unmanaged
 	{

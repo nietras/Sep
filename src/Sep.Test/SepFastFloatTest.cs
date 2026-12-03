@@ -148,6 +148,209 @@ public class FastFloatTests
 	}
 
 	[TestMethod]
+	public void GroupSeparators_BothEncodings()
+	{
+		foreach (var (culture, point, group) in new[]
+		{
+			(CultureInfo.GetCultureInfo("en-US"), '.', ','),
+			(CultureInfo.GetCultureInfo("de-DE"), ',', '.'),
+		})
+		{
+			foreach (var integer in new[] { "0000", "12", "1234567", "9007199254740993", "000000000000000001", "9999999999999999999" })
+			foreach (var (suffix, fractionDigits) in new[] { ("", 0), (point + "5", 1), (point + "01e-2", 2) })
+			foreach (var sign in new[] { "", "-", "+", "\t-" })
+			for (var position = 1; position < integer.Length; position++)
+			{
+				if (integer.Length + fractionDigits > 19) continue;
+				var grouped = integer.Insert(position, group.ToString());
+				foreach (var groupedInteger in new[] { grouped, position + 1 < integer.Length
+					? grouped.Insert(position + 2, group.ToString()) : grouped })
+				{
+					var text = sign + groupedInteger + suffix;
+					var bytes = Encoding.UTF8.GetBytes(text);
+					var d = double.Parse(text, Styles, culture);
+					var f = float.Parse(text, Styles, culture);
+					Assert.IsTrue(FastFloat.TryParseGrouped<char, double>(text.AsSpan(), point, group, out var d16), text);
+					Assert.IsTrue(FastFloat.TryParseGrouped<byte, double>(bytes, point, group, out var d8), text);
+					Assert.IsTrue(FastFloat.TryParseGrouped<char, float>(text.AsSpan(), point, group, out var f16), text);
+					Assert.IsTrue(FastFloat.TryParseGrouped<byte, float>(bytes, point, group, out var f8), text);
+					Assert.AreEqual(BitConverter.DoubleToInt64Bits(d), BitConverter.DoubleToInt64Bits(d16), text);
+					Assert.AreEqual(BitConverter.DoubleToInt64Bits(d), BitConverter.DoubleToInt64Bits(d8), text);
+					Assert.AreEqual(BitConverter.SingleToInt32Bits(f), BitConverter.SingleToInt32Bits(f16), text);
+					Assert.AreEqual(BitConverter.SingleToInt32Bits(f), BitConverter.SingleToInt32Bits(f8), text);
+				}
+			}
+		}
+	}
+
+	[TestMethod]
+	public void GroupSeparators_RandomizedMatchesBcl()
+	{
+		var random = new Random(217);
+		for (var i = 0; i < 10_000; i++)
+		{
+			var integer = random.NextInt64(10, 10_000_000_000_000_000).ToString(Invariant);
+			integer = integer.Insert(random.Next(1, integer.Length), ",");
+			var text = (i % 2 == 0 ? "-" : "") + integer + "." + random.Next(1000).ToString("D3", Invariant) +
+				"e" + random.Next(-330, 310).ToString(Invariant);
+			var bytes = Encoding.UTF8.GetBytes(text);
+			Assert.IsTrue(FastFloat.TryParseGrouped<char, double>(text.AsSpan(), '.', ',', out var d16), text);
+			Assert.IsTrue(FastFloat.TryParseGrouped<byte, double>(bytes, '.', ',', out var d8), text);
+			Assert.IsTrue(FastFloat.TryParseGrouped<char, float>(text.AsSpan(), '.', ',', out var f16), text);
+			Assert.IsTrue(FastFloat.TryParseGrouped<byte, float>(bytes, '.', ',', out var f8), text);
+			var d = BitConverter.DoubleToInt64Bits(double.Parse(text, Styles, Invariant));
+			var f = BitConverter.SingleToInt32Bits(float.Parse(text, Styles, Invariant));
+			Assert.AreEqual(d, BitConverter.DoubleToInt64Bits(d16), text);
+			Assert.AreEqual(d, BitConverter.DoubleToInt64Bits(d8), text);
+			Assert.AreEqual(f, BitConverter.SingleToInt32Bits(f16), text);
+			Assert.AreEqual(f, BitConverter.SingleToInt32Bits(f8), text);
+		}
+	}
+
+	[TestMethod]
+	public void GroupSeparators_UnicodeUtf16()
+	{
+		var culture = (CultureInfo)Invariant.Clone();
+		culture.NumberFormat.NumberDecimalSeparator = ",";
+		culture.NumberFormat.NumberGroupSeparator = "\u00A0";
+		const char group = '\u00A0';
+		var text = $"12{group}345,67";
+		Assert.IsTrue(FastFloat.TryParseGrouped<char, double>(text.AsSpan(), ',', group, out var value));
+		Assert.AreEqual(double.Parse(text, Styles, culture), value);
+		Assert.IsTrue(FastFloat.TryParseGrouped<char, float>(text.AsSpan(), ',', group, out var single));
+		Assert.AreEqual(float.Parse(text, Styles, culture), single);
+		Assert.IsFalse(FastFloat.TryParseGrouped<byte, double>(Encoding.UTF8.GetBytes(text), ',', group, out _));
+		Assert.IsFalse(FastFloat.TryParseGrouped<byte, float>(Encoding.UTF8.GetBytes(text), ',', group, out _));
+	}
+
+	[TestMethod]
+	public void GroupSeparators_AsciiCharactersMatchBcl()
+	{
+		var culture = (CultureInfo)Invariant.Clone();
+		for (var c = 1; c < 128; c++)
+		{
+			var group = (char)c;
+			if (group is '.' or '+' or '-' or 'e' or 'E' || (uint)(group - '0') <= 9) continue;
+			culture.NumberFormat.NumberGroupSeparator = group.ToString();
+			var text = $"12{group}345.67";
+			var expectedDouble = double.TryParse(text, Styles, culture, out var d);
+			var expectedSingle = float.TryParse(text, Styles, culture, out var f);
+			var bytes = Encoding.UTF8.GetBytes(text);
+			Assert.AreEqual(expectedDouble, FastFloat.TryParseGrouped<char, double>(text.AsSpan(), '.', group, out var d16), text);
+			Assert.AreEqual(expectedDouble, FastFloat.TryParseGrouped<byte, double>(bytes, '.', group, out var d8), text);
+			Assert.AreEqual(expectedSingle, FastFloat.TryParseGrouped<char, float>(text.AsSpan(), '.', group, out var f16), text);
+			Assert.AreEqual(expectedSingle, FastFloat.TryParseGrouped<byte, float>(bytes, '.', group, out var f8), text);
+			Assert.AreEqual(BitConverter.DoubleToInt64Bits(d), BitConverter.DoubleToInt64Bits(d16), text);
+			Assert.AreEqual(BitConverter.DoubleToInt64Bits(d), BitConverter.DoubleToInt64Bits(d8), text);
+			Assert.AreEqual(BitConverter.SingleToInt32Bits(f), BitConverter.SingleToInt32Bits(f16), text);
+			Assert.AreEqual(BitConverter.SingleToInt32Bits(f), BitConverter.SingleToInt32Bits(f8), text);
+		}
+	}
+
+	[TestMethod]
+	public void GroupSeparators_BoundariesAndExtremeExponents()
+	{
+		foreach (var (text, supported) in new[]
+		{
+			("1,234567890123456789", true), ("1,2345678901234567890", false),
+			("1,2.34567890123456789", true), ("1,2.345678901234567890", false),
+			("0,0000000000000000000", false),
+			("16,777,217", true), ("9,007,199,254,740,993", true),
+			("1,0e-324", true), ("1,0e-46", true), ("3,4028235e31", true),
+			("1,0e999999999999999999999999", true), ("-1,0e-999999999999999999999999", true),
+			("-0,0e999999999999999999999999", true),
+		})
+		{
+			var bytes = Encoding.UTF8.GetBytes(text);
+			var okD16 = FastFloat.TryParseGrouped<char, double>(text.AsSpan(), '.', ',', out var d16);
+			var okD8 = FastFloat.TryParseGrouped<byte, double>(bytes, '.', ',', out var d8);
+			var okF16 = FastFloat.TryParseGrouped<char, float>(text.AsSpan(), '.', ',', out var f16);
+			var okF8 = FastFloat.TryParseGrouped<byte, float>(bytes, '.', ',', out var f8);
+			Assert.AreEqual(supported, okD16, text);
+			Assert.AreEqual(supported, okD8, text);
+			Assert.AreEqual(supported, okF16, text);
+			Assert.AreEqual(supported, okF8, text);
+			if (!supported) continue;
+			var d = BitConverter.DoubleToInt64Bits(double.Parse(text, Styles, Invariant));
+			var f = BitConverter.SingleToInt32Bits(float.Parse(text, Styles, Invariant));
+			Assert.AreEqual(d, BitConverter.DoubleToInt64Bits(d16), text);
+			Assert.AreEqual(d, BitConverter.DoubleToInt64Bits(d8), text);
+			Assert.AreEqual(f, BitConverter.SingleToInt32Bits(f16), text);
+			Assert.AreEqual(f, BitConverter.SingleToInt32Bits(f8), text);
+		}
+	}
+
+	[TestMethod]
+	public void GroupSeparators_UnsupportedCasesReturnFalse()
+	{
+		foreach (var text in new[]
+		{
+			"", "+", ",12", "1,", "1,,2", "1, 2", "1.2,3", "1e1,2",
+			"1,2e", "1,2e-", "1,2e+1x", "1,2.3.4", "1,2,.",
+			"9,007,199,254,740,993.0000000000000000000000000000000001",
+		})
+		{
+			var bytes = Encoding.UTF8.GetBytes(text);
+			Assert.IsFalse(FastFloat.TryParseGrouped<char, double>(text.AsSpan(), '.', ',', out _), text);
+			Assert.IsFalse(FastFloat.TryParseGrouped<byte, double>(bytes, '.', ',', out _), text);
+			Assert.IsFalse(FastFloat.TryParseGrouped<char, float>(text.AsSpan(), '.', ',', out _), text);
+			Assert.IsFalse(FastFloat.TryParseGrouped<byte, float>(bytes, '.', ',', out _), text);
+		}
+		Assert.IsFalse(FastFloat.TryParseDouble("1,234".AsSpan(), out _));
+		Assert.IsFalse(FastFloat.TryParseGrouped<char, double>("1e2".AsSpan(), '.', 'e', out _));
+	}
+
+	[TestMethod]
+	public void GroupSeparators_ConflictingSyntaxIsRejected()
+	{
+		foreach (var group in new[] { '\0', '.', '+', '-', 'e', 'E', '0', '9' })
+		{
+			var text = $"1{group}2";
+			var bytes = Encoding.UTF8.GetBytes(text);
+			Assert.IsFalse(FastFloat.TryParseGrouped<char, double>(text.AsSpan(), '.', group, out _), text);
+			Assert.IsFalse(FastFloat.TryParseGrouped<byte, double>(bytes, '.', group, out _), text);
+			Assert.IsFalse(FastFloat.TryParseGrouped<char, float>(text.AsSpan(), '.', group, out _), text);
+			Assert.IsFalse(FastFloat.TryParseGrouped<byte, float>(bytes, '.', group, out _), text);
+		}
+		Assert.IsFalse(FastFloat.TryParseGrouped<byte, double>([0x31, 0x80, 0x32], '.', '\u0080', out _));
+		Assert.IsFalse(FastFloat.TryParseGrouped<byte, float>([0x31, 0x80, 0x32], '.', '\u0080', out _));
+		Assert.IsTrue(FastFloat.TryParseGrouped<char, double>("1\u00802".AsSpan(), '.', '\u0080', out var value));
+		Assert.AreEqual(12.0, value);
+	}
+
+	[TestMethod]
+	public void GroupSeparators_MutatedInputMatchesBclWhenAccepted()
+	{
+		const string source = "-12,345.678e-2";
+		for (var position = 0; position < source.Length; position++)
+		for (var c = 0; c < 256; c++)
+		{
+			var chars = source.ToCharArray();
+			chars[position] = (char)c;
+			var text = new string(chars);
+			var bytes = Encoding.UTF8.GetBytes(text);
+			var okD16 = FastFloat.TryParseGrouped<char, double>(text.AsSpan(), '.', ',', out var d16);
+			var okD8 = FastFloat.TryParseGrouped<byte, double>(bytes, '.', ',', out var d8);
+			var okF16 = FastFloat.TryParseGrouped<char, float>(text.AsSpan(), '.', ',', out var f16);
+			var okF8 = FastFloat.TryParseGrouped<byte, float>(bytes, '.', ',', out var f8);
+			Assert.AreEqual(okD16, okD8, text);
+			Assert.AreEqual(okF16, okF8, text);
+			if (okD16)
+			{
+				Assert.IsTrue(double.TryParse(text, Styles, Invariant, out var expected), text);
+				Assert.AreEqual(BitConverter.DoubleToInt64Bits(expected), BitConverter.DoubleToInt64Bits(d16), text);
+				Assert.AreEqual(BitConverter.DoubleToInt64Bits(expected), BitConverter.DoubleToInt64Bits(d8), text);
+			}
+			if (okF16)
+			{
+				Assert.IsTrue(float.TryParse(text, Styles, Invariant, out var expected), text);
+				Assert.AreEqual(BitConverter.SingleToInt32Bits(expected), BitConverter.SingleToInt32Bits(f16), text);
+				Assert.AreEqual(BitConverter.SingleToInt32Bits(expected), BitConverter.SingleToInt32Bits(f8), text);
+			}
+		}
+	}
+
+	[TestMethod]
 	public void DecimalComma_RandomizedMatchesBcl()
 	{
 		var culture = CultureInfo.GetCultureInfo("de-DE");
@@ -559,6 +762,9 @@ public class FastFloatTests
 			var inputs = new List<byte[]>();
 			foreach (var item in EdgeCases) inputs.Add(Encoding.UTF8.GetBytes((string)item[0]));
 			foreach (var item in InvalidInputs) inputs.Add(Encoding.UTF8.GetBytes((string)item[0]));
+			foreach (var text in new[] { "1,2", "-1,234.567890123e-2", "1,2345678901234567890" })
+				for (var length = 0; length <= text.Length; length++)
+					inputs.Add(Encoding.UTF8.GetBytes(text[..length]));
 			var rng = new Random(77);
 			Span<byte> buffer = stackalloc byte[128];
 			Span<char> charBuffer = stackalloc char[1024];
@@ -578,6 +784,8 @@ public class FastFloatTests
 				var okSingle = FastFloat.TryParseSingle(input, out var expectedSingle);
 				var okDoubleWhite = FastFloat.TryParseDouble(input, out var expectedDoubleWhite, allowLeadingWhitespace: true);
 				var okSingleWhite = FastFloat.TryParseSingle(input, out var expectedSingleWhite, allowLeadingWhitespace: true);
+				var okGroupedDouble = FastFloat.TryParseGrouped<byte, double>(input, '.', ',', out var expectedGroupedDouble);
+				var okGroupedSingle = FastFloat.TryParseGrouped<byte, float>(input, '.', ',', out var expectedGroupedSingle);
 				for (var side = 0; side < 2; side++)
 				{
 					var address = side == 0 ? usable + Page - input.Length : usable;
@@ -591,6 +799,10 @@ public class FastFloatTests
 					Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedDoubleWhite), BitConverter.DoubleToInt64Bits(dw));
 					Assert.AreEqual(okSingleWhite, FastFloat.TryParseSingle(span, out var fw, allowLeadingWhitespace: true));
 					Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingleWhite), BitConverter.SingleToInt32Bits(fw));
+					Assert.AreEqual(okGroupedDouble, FastFloat.TryParseGrouped<byte, double>(span, '.', ',', out var gd));
+					Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedGroupedDouble), BitConverter.DoubleToInt64Bits(gd));
+					Assert.AreEqual(okGroupedSingle, FastFloat.TryParseGrouped<byte, float>(span, '.', ',', out var gf));
+					Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedGroupedSingle), BitConverter.SingleToInt32Bits(gf));
 				}
 
 				var chars = charBuffer.Slice(0, Encoding.UTF8.GetChars(input, charBuffer));
@@ -598,6 +810,8 @@ public class FastFloatTests
 				okSingle = FastFloat.TryParseSingle(chars, out expectedSingle);
 				okDoubleWhite = FastFloat.TryParseDouble(chars, out expectedDoubleWhite, allowLeadingWhitespace: true);
 				okSingleWhite = FastFloat.TryParseSingle(chars, out expectedSingleWhite, allowLeadingWhitespace: true);
+				okGroupedDouble = FastFloat.TryParseGrouped<char, double>(chars, '.', ',', out expectedGroupedDouble);
+				okGroupedSingle = FastFloat.TryParseGrouped<char, float>(chars, '.', ',', out expectedGroupedSingle);
 				var byteLength = chars.Length * sizeof(char);
 				for (var side = 0; side < 2; side++)
 				{
@@ -612,6 +826,10 @@ public class FastFloatTests
 					Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedDoubleWhite), BitConverter.DoubleToInt64Bits(dw));
 					Assert.AreEqual(okSingleWhite, FastFloat.TryParseSingle(span, out var fw, allowLeadingWhitespace: true));
 					Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingleWhite), BitConverter.SingleToInt32Bits(fw));
+					Assert.AreEqual(okGroupedDouble, FastFloat.TryParseGrouped<char, double>(span, '.', ',', out var gd));
+					Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedGroupedDouble), BitConverter.DoubleToInt64Bits(gd));
+					Assert.AreEqual(okGroupedSingle, FastFloat.TryParseGrouped<char, float>(span, '.', ',', out var gf));
+					Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedGroupedSingle), BitConverter.SingleToInt32Bits(gf));
 				}
 			}
 		}

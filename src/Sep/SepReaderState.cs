@@ -26,6 +26,7 @@ public class SepReaderState : IDisposable
     internal SepReaderHeader _header = null!;
     internal bool _hasHeader;
     internal char _fastFloatDecimalSeparatorOrZero;
+    internal char _fastFloatGroupSeparatorOrZero;
     internal CultureInfo? _cultureInfo;
 
     internal char[] _chars = Array.Empty<char>();
@@ -106,6 +107,7 @@ public class SepReaderState : IDisposable
         _colSpanFlags = other._colSpanFlags;
         _header = other._header;
         _fastFloatDecimalSeparatorOrZero = other._fastFloatDecimalSeparatorOrZero;
+        _fastFloatGroupSeparatorOrZero = other._fastFloatGroupSeparatorOrZero;
         _cultureInfo = other._cultureInfo;
 
         _colEndsOrColInfos = ArrayPool<int>.Shared.Rent(other._colEndsOrColInfos.Length);
@@ -536,6 +538,11 @@ public class SepReaderState : IDisposable
             {
                 return value;
             }
+            if (_fastFloatGroupSeparatorOrZero != '\0' && (typeof(T) == typeof(float) || typeof(T) == typeof(double)) &&
+                TryParseGroupedFastFloat(span, _fastFloatDecimalSeparatorOrZero, _fastFloatGroupSeparatorOrZero, out value))
+            {
+                return value;
+            }
             return T.Parse(span, _cultureInfo);
         }
     }
@@ -561,6 +568,11 @@ public class SepReaderState : IDisposable
             {
                 return true;
             }
+            if (_fastFloatGroupSeparatorOrZero != '\0' && (typeof(T) == typeof(float) || typeof(T) == typeof(double)) &&
+                TryParseGroupedFastFloat(span, _fastFloatDecimalSeparatorOrZero, _fastFloatGroupSeparatorOrZero, out value))
+            {
+                return true;
+            }
             return T.TryParse(span, _cultureInfo, out value!);
         }
     }
@@ -582,6 +594,26 @@ public class SepReaderState : IDisposable
                 value = Unsafe.As<double, T>(ref d);
                 return true;
             }
+        }
+
+        value = default!;
+        return false;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static bool TryParseGroupedFastFloat<T>(ReadOnlySpan<char> span, char decimalSeparator, char groupSeparator, out T value)
+    {
+        if (typeof(T) == typeof(float) &&
+            FastFloat.TryParseGrouped<char, float>(span, decimalSeparator, groupSeparator, out var f))
+        {
+            value = Unsafe.As<float, T>(ref f);
+            return true;
+        }
+        if (typeof(T) == typeof(double) &&
+            FastFloat.TryParseGrouped<char, double>(span, decimalSeparator, groupSeparator, out var d))
+        {
+            value = Unsafe.As<double, T>(ref d);
+            return true;
         }
 
         value = default!;

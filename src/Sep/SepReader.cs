@@ -58,6 +58,11 @@ public sealed partial class SepReader : SepReaderState
         _fastFloatDecimalSeparatorOrZero = options.DisableFastFloat
             ? '\0'
             : GetFastFloatDecimalSeparator(_cultureInfo);
+        if (_fastFloatDecimalSeparatorOrZero != '\0')
+        {
+            var groupSeparator = _cultureInfo!.NumberFormat.NumberGroupSeparator;
+            _fastFloatGroupSeparatorOrZero = groupSeparator.Length == 1 ? groupSeparator[0] : '\0';
+        }
 
         int? maybeReaderLengthEstimate = TryGetTextReaderLength(_reader, out var longReaderLength)
             // TextReader length can be greater than int.MaxValue so have to

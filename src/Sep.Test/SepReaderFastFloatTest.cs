@@ -79,6 +79,26 @@ public class SepReaderFastFloatTest
     }
 
     [TestMethod]
+    public void GroupedNumbers_WhitespaceAndLongBoundaries_MatchBcl()
+    {
+        foreach (var group in new[] { " ", "\t", "\u00A0", "\u202F" })
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.NumberFormat.NumberGroupSeparator = group;
+            culture = CultureInfo.ReadOnly(culture);
+            foreach (var text in new[]
+            {
+                $"12{group}345.67", $"12{group}345.67 ", $"1{group}234567890123456789",
+                $"1{group}2.345678901234567890", "12 345.67",
+            })
+            {
+                AssertReaderMatchesBcl(text, culture, disableFastFloat: false);
+                AssertReaderMatchesBcl(text, culture, disableFastFloat: true);
+            }
+        }
+    }
+
+    [TestMethod]
     [DataRow("en-US")]
     [DataRow("de-DE")]
     [DataRow("en-IN")]

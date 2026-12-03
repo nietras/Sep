@@ -4,7 +4,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using static System.Runtime.CompilerServices.Unsafe;
-using static nietras.SeparatedValues.SepDefaults;
 using static nietras.SeparatedValues.SepParseMask;
 using ISA = System.Runtime.Intrinsics.X86.Avx512BW;
 using Vec = System.Runtime.Intrinsics.Vector512;
@@ -21,57 +20,54 @@ sealed class
 #endif
 SepParserAvx512PackCmpOrMoveMaskTzcnt : ISepParser
 {
-    readonly char _separator;
-    readonly VecUI8 _nls = Vec.Create(LineFeedByte);
-    readonly VecUI8 _crs = Vec.Create(CarriageReturnByte);
-    readonly VecUI8 _qts;
-    readonly VecUI8 _sps;
-    nuint _quoteCount = 0;
-
-    public SepParserAvx512PackCmpOrMoveMaskTzcnt(SepParserOptions options)
-    {
-        A.Assert(Environment.Is64BitProcess);
-        _separator = options.Separator;
-        _sps = Vec.Create((byte)_separator);
-        _qts = Vec.Create((byte)options.QuotesOrSeparatorIfDisabled);
-    }
-
     // Parses 2 x char vectors e.g. 1 byte vector
     public int PaddingLength => VecUI8.Count;
-    public int QuoteCount => (int)_quoteCount;
 
     [SkipLocalsInit]
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public void ParseColEnds(SepReaderState s)
+    void ISepParser.ParseColEnds(SepReaderState s, SepParserOptions options)
     {
-        Parse<int, SepColEndMethods>(s);
+        ParseColEnds(s, options);
+    }
+
+    [SkipLocalsInit]
+    [MethodImpl(MethodImplOptions.AggressiveOptimization | MethodImplOptions.NoInlining)]
+    internal static void ParseColEnds(SepReaderState s, SepParserOptions options)
+    {
+        Parse<int, SepColEndMethods>(s, options);
     }
 
     [SkipLocalsInit]
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public void ParseColInfos(SepReaderState s)
+    void ISepParser.ParseColInfos(SepReaderState s, SepParserOptions options)
     {
-        Parse<SepColInfo, SepColInfoMethods>(s);
+        ParseColInfos(s, options);
     }
 
+    [SkipLocalsInit]
+    [MethodImpl(MethodImplOptions.AggressiveOptimization | MethodImplOptions.NoInlining)]
+    internal static void ParseColInfos(SepReaderState s, SepParserOptions options)
+    {
+        Parse<SepColInfo, SepColInfoMethods>(s, options);
+    }
+
+    [SkipLocalsInit]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    void Parse<TColInfo, TColInfoMethods>(SepReaderState s)
+    static void Parse<TColInfo, TColInfoMethods>(SepReaderState s, SepParserOptions options)
         where TColInfo : unmanaged
         where TColInfoMethods : ISepColInfoMethods<TColInfo>
     {
         // Method should **not** call other non-inlined methods, since this
         // impacts code-generation severely.
 
-        // Unpack instance fields
-        var separator = _separator;
-        var quoteCount = _quoteCount;
-        // Use instance fields to force values into registers
-        var nls = _nls; //Vec.Create(LineFeedByte);
-        var crs = _crs; //Vec.Create(CarriageReturnByte);
-        var qts = _qts; //Vec.Create(QuoteByte);
-        var sps = _sps; //Vec.Create(_separator);
+        var separator = (char)options.Separator;
+        var nls = Vec.Create(options.LineFeed);
+        var crs = Vec.Create(options.CarriageReturn);
+        var qts = Vec.Create(options.QuotesOrSeparatorIfDisabled);
+        var sps = Vec.Create(options.Separator);
 
         // Unpack state fields
+        var quoteCount = s._parsingRowQuoteCount;
         var chars = s._chars;
         var charsIndex = s._charsParseStart;
         var charsEnd = s._charsDataEnd;
@@ -80,19 +76,18 @@ SepParserAvx512PackCmpOrMoveMaskTzcnt : ISepParser
 
         var colInfosLength = TColInfoMethods.IntsLengthToColInfosLength(colInfos.Length);
 
-        chars.CheckPaddingAndIsZero(charsEnd, PaddingLength);
-        SepArrayExtensions.CheckPadding(colInfosLength, s._parsingRowColCount + s._parsingRowColEndsOrInfosStartIndex, PaddingLength);
+        chars.CheckPaddingAndIsZero(charsEnd, VecUI8.Count);
+        SepArrayExtensions.CheckPadding(colInfosLength, s._parsingRowColCount + s._parsingRowColEndsOrInfosStartIndex, VecUI8.Count);
         A.Assert(charsIndex <= charsEnd);
-        A.Assert(charsEnd <= (chars.Length - PaddingLength));
-
-        ref var charsOriginRef = ref MemoryMarshal.GetArrayDataReference(chars);
+        A.Assert(charsEnd <= (chars.Length - VecUI8.Count));
 
         ref var colInfosRefOrigin = ref As<int, TColInfo>(ref MemoryMarshal.GetArrayDataReference(colInfos));
-        ref var colInfosRef = ref Add(ref colInfosRefOrigin, s._parsingRowColEndsOrInfosStartIndex);
-        ref var colInfosRefCurrent = ref Add(ref colInfosRefOrigin, s._parsingRowColCount + s._parsingRowColEndsOrInfosStartIndex);
         ref var colInfosRefEnd = ref Add(ref colInfosRefOrigin, colInfosLength);
-        var colInfosStopLength = colInfosLength - VecUI8.Count - SepReaderState.ColEndsOrInfosExtraEndCount;
-        ref var colInfosRefStop = ref Add(ref colInfosRefOrigin, colInfosStopLength);
+        ref var colInfosRefStop = ref Add(ref colInfosRefEnd, -VecUI8.Count - SepReaderState.ColEndsOrInfosExtraEndCount);
+        ref var colInfosRef = ref Add(ref colInfosRefOrigin, s._parsingRowColEndsOrInfosStartIndex);
+        ref var colInfosRefCurrent = ref Add(ref colInfosRef, s._parsingRowColCount);
+
+        ref var charsOriginRef = ref MemoryMarshal.GetArrayDataReference(chars);
 
         charsIndex -= VecUI8.Count;
     LOOPSTEP:
@@ -104,28 +99,21 @@ SepParserAvx512PackCmpOrMoveMaskTzcnt : ISepParser
             !IsAddressLessThan(ref colInfosRefStop, ref colInfosRefCurrent))
         {
             ref var charsRef = ref Add(ref charsOriginRef, (uint)charsIndex);
-            ref var byteRef = ref As<char, byte>(ref charsRef);
-            var v0 = ReadUnaligned<VecI16>(ref byteRef);
-            var v1 = ReadUnaligned<VecI16>(ref Add(ref byteRef, VecUI8.Count));
+            var v0 = ReadUnaligned<VecI16>(ref As<char, byte>(ref charsRef));
+            var v1 = ReadUnaligned<VecI16>(ref Add(ref As<char, byte>(ref charsRef), VecUI8.Count));
             var packed = ISA.PackUnsignedSaturate(v0, v1);
             // Pack interleaves the two vectors need to permute them back
             var permuteIndices = Vec.Create(0L, 2L, 4L, 6L, 1L, 3L, 5L, 7L);
             var bytes = ISA.PermuteVar8x64(packed.AsInt64(), permuteIndices).AsByte();
 
-            var nlsEq = MoveMask(Vec.Equals(bytes, nls));
-            var crsEq = MoveMask(Vec.Equals(bytes, crs));
-            var qtsEq = MoveMask(Vec.Equals(bytes, qts));
-            var spsEq = MoveMask(Vec.Equals(bytes, sps));
-
-            var lineEndings = nlsEq | crsEq;
-            var lineEndingsSeparators = spsEq | lineEndings;
-            var specialChars = lineEndingsSeparators | qtsEq;
+            var lineEndings = MoveMask(Vec.Equals(bytes, nls)) | MoveMask(Vec.Equals(bytes, crs));
+            var separatorsMask = MoveMask(Vec.Equals(bytes, sps));
+            var separatorLineEndingsMask = separatorsMask | lineEndings;
+            var specialCharMask = separatorLineEndingsMask | MoveMask(Vec.Equals(bytes, qts));
 
             // Optimize for the case of no special character
-            var specialCharMask = specialChars;
             if (specialCharMask != 0u)
             {
-                var separatorsMask = spsEq;
                 // Optimize for case of only separators i.e. no endings or quotes.
                 // Combine mask mismatch and quote state without overflowing a full-width mask.
                 if (((separatorsMask ^ specialCharMask) | quoteCount) == 0)
@@ -135,7 +123,6 @@ SepParserAvx512PackCmpOrMoveMaskTzcnt : ISepParser
                 }
                 else
                 {
-                    var separatorLineEndingsMask = lineEndingsSeparators;
                     if (((separatorLineEndingsMask ^ specialCharMask) | quoteCount) == 0)
                     {
                         colInfosRefCurrent = ref ParseSeparatorsLineEndingsMasks<TColInfo, TColInfoMethods>(
@@ -183,8 +170,8 @@ SepParserAvx512PackCmpOrMoveMaskTzcnt : ISepParser
                 goto LOOPNOSTEP;
             }
         }
-        // Update instance state from enregistered
-        _quoteCount = quoteCount;
+        // Update reader state from enregistered
+        s._parsingRowQuoteCount = quoteCount;
         s._parsingRowColCount = TColInfoMethods.CountOffset(ref colInfosRef, ref colInfosRefCurrent);
         s._parsingLineNumber = lineNumber;
         // Step is VecUI8.Count so may go past end, ensure limited

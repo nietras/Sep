@@ -1,40 +1,37 @@
 ```
 
-BenchmarkDotNet v0.15.8, Windows 11 (10.0.26200.8246/25H2/2025Update/HudsonValley2) (Hyper-V)
+BenchmarkDotNet v0.16.0-preview.2, Windows 11 (10.0.26200.9725/25H2/2025Update/HudsonValley2) (Hyper-V)
 Cobalt 100 3.40GHz, 1 CPU, 4 logical and 4 physical cores
-.NET SDK 10.0.203
-  [Host]    : .NET 10.0.7 (10.0.7, 10.0.726.21808), Arm64 RyuJIT armv8.0-a
-  .NET 10.0 : .NET 10.0.7 (10.0.7, 10.0.726.21808), Arm64 RyuJIT armv8.0-a
+Memory: 15.99 GB Total, 12.13 GB Available
+.NET SDK 11.0.100
+  [Host]    : .NET 11.0.0 (11.0.0, 11.0.26.53018), Arm64 RyuJIT armv8.0-a
+  .NET 11.0 : .NET 11.0.0 (11.0.0, 11.0.26.53018), Arm64 RyuJIT armv8.0-a
 
-Job=.NET 10.0  EnvironmentVariables=DOTNET_GCDynamicAdaptationMode=0  Runtime=.NET 10.0  
-Toolchain=net10.0  InvocationCount=Default  IterationTime=350ms  
+Job=.NET 11.0  EnvironmentVariables=DOTNET_GCDynamicAdaptationMode=0  Runtime=.NET 11.0  
+Toolchain=CsProjCore  InvocationCount=Default  IterationTime=350ms  
 MaxIterationCount=15  MinIterationCount=5  WarmupCount=6  
 Quotes=False  Reader=String  
 
 ```
-| Method       | Scope | Rows    | Mean         | Ratio | MB  | MB/s   | ns/row | Allocated    | Alloc Ratio |
-|------------- |------ |-------- |-------------:|------:|----:|-------:|-------:|-------------:|------------:|
-| Sep______    | Row   | 50000   |     5.195 ms |  1.00 |  29 | 5616.8 |  103.9 |        960 B |        1.00 |
-| Sep_Async    | Row   | 50000   |     5.715 ms |  1.10 |  29 | 5106.0 |  114.3 |        960 B |        1.00 |
-| Sep_Unescape | Row   | 50000   |     5.432 ms |  1.05 |  29 | 5372.4 |  108.6 |        960 B |        1.00 |
-| Sylvan___    | Row   | 50000   |    20.667 ms |  3.99 |  29 | 1412.0 |  413.3 |       7476 B |        7.79 |
-| ReadLine_    | Row   | 50000   |    20.739 ms |  4.00 |  29 | 1407.1 |  414.8 |   90734824 B |   94,515.44 |
-| CsvHelper    | Row   | 50000   |    54.592 ms | 10.53 |  29 |  534.5 | 1091.8 |      20424 B |       21.27 |
-|              |       |         |              |       |     |        |        |              |             |
-| Sep______    | Cols  | 50000   |     6.963 ms |  1.00 |  29 | 4190.9 |  139.3 |        960 B |        1.00 |
-| Sep_Unescape | Cols  | 50000   |     7.811 ms |  1.12 |  29 | 3735.7 |  156.2 |        960 B |        1.00 |
-| Sylvan___    | Cols  | 50000   |    24.814 ms |  3.56 |  29 | 1176.0 |  496.3 |       7480 B |        7.79 |
-| ReadLine_    | Cols  | 50000   |    20.856 ms |  3.00 |  29 | 1399.2 |  417.1 |   90734827 B |   94,515.44 |
-| CsvHelper    | Cols  | 50000   |    88.627 ms | 12.73 |  29 |  329.3 | 1772.5 |     456368 B |      475.38 |
-|              |       |         |              |       |     |        |        |              |             |
-| Sep______    | Asset | 50000   |    31.201 ms |  1.00 |  29 |  935.3 |  624.0 |   14133000 B |        1.00 |
-| Sep_MT___    | Asset | 50000   |    14.267 ms |  0.46 |  29 | 2045.3 |  285.3 |   14193488 B |        1.00 |
-| Sylvan___    | Asset | 50000   |    56.442 ms |  1.81 |  29 |  517.0 | 1128.8 |   14295523 B |        1.01 |
-| ReadLine_    | Asset | 50000   |   117.311 ms |  3.76 |  29 |  248.8 | 2346.2 |  104584230 B |        7.40 |
-| CsvHelper    | Asset | 50000   |    97.873 ms |  3.14 |  29 |  298.2 | 1957.5 |   14308394 B |        1.01 |
-|              |       |         |              |       |     |        |        |              |             |
-| Sep______    | Asset | 1000000 |   775.808 ms |  1.00 | 583 |  752.5 |  775.8 |  273063600 B |        1.00 |
-| Sep_MT___    | Asset | 1000000 |   367.674 ms |  0.47 | 583 | 1587.8 |  367.7 |  281452296 B |        1.03 |
-| Sylvan___    | Asset | 1000000 | 1,237.548 ms |  1.60 | 583 |  471.7 | 1237.5 |  273225288 B |        1.00 |
-| ReadLine_    | Asset | 1000000 | 2,741.695 ms |  3.53 | 583 |  212.9 | 2741.7 | 2087765224 B |        7.65 |
-| CsvHelper    | Asset | 1000000 | 2,130.007 ms |  2.75 | 583 |  274.1 | 2130.0 |  273247280 B |        1.00 |
+| Method       | Scope | Rows    | Mean         | Ratio | MB  | MB/s   | ns/row | Allocated   | Alloc Ratio |
+|------------- |------ |-------- |-------------:|------:|----:|-------:|-------:|------------:|------------:|
+| Sep______    | Row   | 50000   |     5.175 ms |  1.00 |  29 | 5638.4 |  103.5 |       288 B |        1.00 |
+| Sep_Async    | Row   | 50000   |     5.124 ms |  0.99 |  29 | 5694.5 |  102.5 |       288 B |        1.00 |
+| Sep_Unescape | Row   | 50000   |     5.011 ms |  0.97 |  29 | 5823.5 |  100.2 |       288 B |        1.00 |
+| Sylvan___    | Row   | 50000   |    18.772 ms |  3.63 |  29 | 1554.5 |  375.4 |      7470 B |       25.94 |
+| CsvHelper    | Row   | 50000   |    12.547 ms |  2.43 |  29 | 2325.7 |  250.9 |      1264 B |        4.39 |
+|              |       |         |              |       |     |        |        |             |             |
+| Sep______    | Cols  | 50000   |     6.483 ms |  1.00 |  29 | 4501.3 |  129.7 |       288 B |        1.00 |
+| Sep_Unescape | Cols  | 50000   |     7.344 ms |  1.13 |  29 | 3973.7 |  146.9 |       288 B |        1.00 |
+| Sylvan___    | Cols  | 50000   |    23.467 ms |  3.62 |  29 | 1243.5 |  469.3 |      7478 B |       25.97 |
+| CsvHelper    | Cols  | 50000   |    28.135 ms |  4.34 |  29 | 1037.2 |  562.7 |   1262624 B |    4,384.11 |
+|              |       |         |              |       |     |        |        |             |             |
+| Sep______    | Asset | 50000   |    36.425 ms |  1.00 |  29 |  801.1 |  728.5 |  14132256 B |        1.00 |
+| Sep_MT___    | Asset | 50000   |    18.623 ms |  0.51 |  29 | 1566.9 |  372.5 |  14199780 B |        1.00 |
+| Sylvan___    | Asset | 50000   |    55.956 ms |  1.54 |  29 |  521.5 | 1119.1 |  14295531 B |        1.01 |
+| CsvHelper    | Asset | 50000   |    43.072 ms |  1.18 |  29 |  677.5 |  861.4 |  15111560 B |        1.07 |
+|              |       |         |              |       |     |        |        |             |             |
+| Sep______    | Asset | 1000000 |   776.453 ms |  1.00 | 583 |  751.9 |  776.5 | 273063200 B |        1.00 |
+| Sep_MT___    | Asset | 1000000 |   366.160 ms |  0.47 | 583 | 1594.3 |  366.2 | 284984336 B |        1.04 |
+| Sylvan___    | Asset | 1000000 | 1,208.903 ms |  1.56 | 583 |  482.9 | 1208.9 | 273225560 B |        1.00 |
+| CsvHelper    | Asset | 1000000 |   950.466 ms |  1.22 | 583 |  614.2 |  950.5 | 274042112 B |        1.00 |

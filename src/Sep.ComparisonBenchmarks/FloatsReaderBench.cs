@@ -41,59 +41,6 @@ public abstract class FloatsReaderBench
     [ParamsSource(nameof(RowsParams))] // Attributes for params is challenging 👇
     public int Rows { get; set; }
     public IEnumerable<int> RowsParams() => [Rows];
-
-    protected static CsvReaderOptions CsvHelperOptions(bool hasHeader) => new()
-    {
-        HasHeader = hasHeader,
-        Separator = Sep.Default.Separator,
-        FormatProvider = CultureInfo.InvariantCulture,
-#if USE_STRING_POOLING
-        // Row and Cols enable pooling; Floats uses the default.
-        PoolStrings = !hasHeader,
-#endif
-    };
-
-    [GlobalSetup]
-    public void ValidateInput()
-    {
-        using var sepReader = Sep.Reader(o => o with { HasHeader = false }).From(Reader.CreateReader());
-        using var csvReader = CsvReader.Create(Reader.CreateReader(), CsvHelperOptions(hasHeader: false));
-        var rowCount = 0;
-        while (sepReader.MoveNext())
-        {
-            if (!csvReader.Read())
-            {
-                throw new InvalidOperationException($"CsvHelper ended before Sep at row {rowCount}.");
-            }
-            var row = sepReader.Current;
-            if (row.ColCount != FloatsCount * 2 || csvReader.FieldCount != row.ColCount)
-            {
-                throw new InvalidOperationException(
-                    $"Incorrect field count at row {rowCount}: Sep={row.ColCount}, CsvHelper={csvReader.FieldCount}, expected={FloatsCount * 2}.");
-            }
-            if (rowCount < 2)
-            {
-                for (var i = 0; i < row.ColCount; i++)
-                {
-                    if (!row[i].Span.SequenceEqual(csvReader.GetString(i).AsSpan()))
-                    {
-                        throw new InvalidOperationException($"Field mismatch at row {rowCount}, column {i}.");
-                    }
-                }
-            }
-            ++rowCount;
-        }
-        if (csvReader.Read())
-        {
-            throw new InvalidOperationException($"CsvHelper has additional rows after {rowCount}.");
-        }
-        // The writer emits a header only when there is at least one data row.
-        var expectedRowCount = Rows > 0 ? Rows + 1 : 0;
-        if (rowCount != expectedRowCount)
-        {
-            throw new InvalidOperationException($"Incorrect row count: expected {expectedRowCount}, got {rowCount}.");
-        }
-    }
 }
 
 [BenchmarkCategory("0_Row")]
@@ -112,7 +59,7 @@ public class RowFloatsReaderBench : FloatsReaderBench
     [Benchmark(Baseline = true)]
     public void Sep______()
     {
-        using var reader = Sep.Reader(o => o with { HasHeader = false })
+        using var reader = Sep.Reader(o => o with { HasHeader = true })
                               .From(Reader.CreateReader());
         foreach (var row in reader)
         { }
@@ -126,15 +73,14 @@ public class RowFloatsReaderBench : FloatsReaderBench
         using var reader = Reader.CreateReader();
         var options = new CsvDataReaderOptions
         {
-            HasHeaders = false,
+            HasHeaders = true,
         };
         var buffer = ArrayPool<char>.Shared.Rent(32 * 1024);
         try
         {
             using var csvReader = Sylvan.Data.Csv.CsvDataReader.Create(reader, buffer, options);
             while (csvReader.Read())
-            {
-            }
+            { }
         }
         finally { ArrayPool<char>.Shared.Return(buffer); }
     }
@@ -145,26 +91,32 @@ public class RowFloatsReaderBench : FloatsReaderBench
     public void ReadLine_()
     {
         using var reader = Reader.CreateReader();
-        var separator = Sep.Default.Separator;
-        string? line = null;
+        _ = reader.ReadLine();
+        string? line;
         while ((line = reader.ReadLine()) != null)
         {
-            var cols = line.Split(separator);
+            var cols = line.Split(';');
         }
     }
 
-#if SEPBENCHSLOWONES && !SEPBENCHSEPONLY
+#if !SEPBENCHSEPONLY
     [Benchmark]
 #endif
     public void CsvHelper()
     {
         using var reader = Reader.CreateReader();
 
-        var config = CsvHelperOptions(hasHeader: false);
-        using var csvParser = CsvReader.Create(reader, config);
-        while (csvParser.Read())
+        var options = new CsvReaderOptions
         {
-        }
+            HasHeader = true,
+            TrackLineNumbers = true,
+#if USE_STRING_POOLING
+            PoolStrings = true,
+#endif
+        };
+        using var csvReader = CsvReader.Create(reader, options);
+        while (csvReader.Read())
+        { }
     }
 }
 
@@ -184,7 +136,7 @@ public class ColsFloatsReaderBench : FloatsReaderBench
     [Benchmark(Baseline = true)]
     public void Sep______()
     {
-        using var reader = Sep.Reader(o => o with { HasHeader = false })
+        using var reader = Sep.Reader()
                               .From(Reader.CreateReader());
         foreach (var row in reader)
         {
@@ -203,7 +155,7 @@ public class ColsFloatsReaderBench : FloatsReaderBench
         using var reader = Reader.CreateReader();
         var options = new CsvDataReaderOptions
         {
-            HasHeaders = false,
+            HasHeaders = true,
         };
         var buffer = ArrayPool<char>.Shared.Rent(32 * 1024);
         try
@@ -226,11 +178,11 @@ public class ColsFloatsReaderBench : FloatsReaderBench
     public void ReadLine_()
     {
         using var reader = Reader.CreateReader();
-        var separator = Sep.Default.Separator;
-        string? line = null;
+        _ = reader.ReadLine();
+        string? line;
         while ((line = reader.ReadLine()) != null)
         {
-            var cols = line.Split(separator);
+            var cols = line.Split(';');
             for (var i = 0; i < cols.Length; i++)
             {
                 var s = cols[i].AsSpan();
@@ -238,20 +190,27 @@ public class ColsFloatsReaderBench : FloatsReaderBench
         }
     }
 
-#if SEPBENCHSLOWONES && !SEPBENCHSEPONLY
+#if !SEPBENCHSEPONLY
     [Benchmark]
 #endif
     public void CsvHelper()
     {
         using var reader = Reader.CreateReader();
 
-        var config = CsvHelperOptions(hasHeader: false);
-        using var csvParser = CsvReader.Create(reader, config);
-        while (csvParser.Read())
+        var options = new CsvReaderOptions
         {
-            for (var i = 0; i < csvParser.FieldCount; i++)
+            HasHeader = true,
+            TrackLineNumbers = true,
+#if USE_STRING_POOLING
+            PoolStrings = true,
+#endif
+        };
+        using var csvReader = CsvReader.Create(reader, options);
+        while (csvReader.Read())
+        {
+            for (var i = 0; i < csvReader.FieldCount; i++)
             {
-                var s = csvParser[i].Span;
+                var s = csvReader[i].Span;
             }
         }
     }
@@ -368,10 +327,9 @@ public class FloatsFloatsReaderBench : FloatsReaderBench
     public double ReadLine_()
     {
         using var reader = Reader.CreateReader();
-        var separator = Sep.Default.Separator;
 
         var line = reader.ReadLine();
-        var headerCols = line!.Split(separator);
+        var headerCols = line!.Split(';');
         var colNameToIndex = Enumerable.Range(0, headerCols.Length).ToDictionary(i => headerCols[i], i => i);
 
         var groundTruthColNames = new List<string>();
@@ -395,7 +353,7 @@ public class FloatsFloatsReaderBench : FloatsReaderBench
 
         while ((line = reader.ReadLine()) != null)
         {
-            var cols = line.Split(separator);
+            var cols = line.Split(';');
             for (var i = 0; i < groundTruthColNames.Count; i++)
             {
                 var colIndex = colNameToIndex[groundTruthColNames[i]];
@@ -415,24 +373,24 @@ public class FloatsFloatsReaderBench : FloatsReaderBench
         return sum / count;
     }
 
-#if SEPBENCHSLOWONES && !SEPBENCHSEPONLY
+#if !SEPBENCHSEPONLY
     [Benchmark]
 #endif
     public double CsvHelper()
     {
         using var reader = Reader.CreateReader();
-        var configuration = CsvHelperOptions(hasHeader: true);
-        using var csvParser = CsvReader.Create(reader, configuration);
-
-        // Read header
-        csvParser.ReadHeader();
-
-        var colNameToIndex = Enumerable.Range(0, csvParser.Headers.Count).ToDictionary(i => csvParser.Headers[i], i => i);
+        var options = new CsvReaderOptions
+        {
+            HasHeader = true,
+            FormatProvider = CultureInfo.InvariantCulture,
+            TrackLineNumbers = true,
+        };
+        using var csvReader = CsvReader.Create(reader, options);
 
         var groundTruthColNames = new List<string>();
-        for (var i = 0; i < csvParser.Headers.Count; i++)
+        for (var i = 0; i < csvReader.Headers.Count; i++)
         {
-            var colName = csvParser.Headers[i];
+            var colName = csvReader.Headers[i];
             if (colName.StartsWith(T.GroundTruthColNamePrefix, StringComparison.Ordinal))
             {
                 groundTruthColNames.Add(colName);
@@ -448,16 +406,16 @@ public class FloatsFloatsReaderBench : FloatsReaderBench
         Span<float> gts = stackalloc float[groundTruthColNames.Count];
         Span<float> res = stackalloc float[resultColNames.Length];
 
-        while (csvParser.Read())
+        while (csvReader.Read())
         {
             for (var i = 0; i < groundTruthColNames.Count; i++)
             {
-                var value = csvParser[groundTruthColNames[i]].Parse<float>();
+                var value = csvReader[groundTruthColNames[i]].Parse<float>();
                 gts[i] = value;
             }
             for (var i = 0; i < resultColNames.Length; i++)
             {
-                var value = csvParser[resultColNames[i]].Parse<float>();
+                var value = csvReader[resultColNames[i]].Parse<float>();
                 res[i] = value;
             }
 

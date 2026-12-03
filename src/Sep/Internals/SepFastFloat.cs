@@ -3,6 +3,7 @@
 // csFastFloat: https://github.com/carlVerret/csFastFloat
 // ffc: https://github.com/kolemannix/ffc.h
 // CsvHelper: https://github.com/JoshClose/CsvHelper
+// Further inspiration (alternative conversion core): https://research.swtch.com/fp
 using System;
 using System.Buffers.Binary;
 using System.Numerics;

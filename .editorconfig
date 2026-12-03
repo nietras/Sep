@@ -35,6 +35,7 @@ dotnet_sort_system_directives_first = true
 # IDE0040: Add accessibility modifiers
 # Avoid 'private ' on members, methods etc.
 dotnet_style_require_accessibility_modifiers = omit_if_default
+dotnet_diagnostic.IDE0040.severity = warning
 
 # Naming rules
 

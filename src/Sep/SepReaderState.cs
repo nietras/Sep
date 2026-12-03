@@ -583,13 +583,13 @@ public class SepReaderState : IDisposable
         if (decimalSeparator != '\0')
         {
             if (typeof(T) == typeof(float) &&
-                FastFloat.TryParseSingle(span, out var f, decimalSeparator, allowSpecial: false, allowLeadingWhitespace: true))
+                SepFastFloat.TryParseSingle(span, out var f, decimalSeparator, allowSpecial: false, allowLeadingWhitespace: true))
             {
                 value = Unsafe.As<float, T>(ref f);
                 return true;
             }
             if (typeof(T) == typeof(double) &&
-                FastFloat.TryParseDouble(span, out var d, decimalSeparator, allowSpecial: false, allowLeadingWhitespace: true))
+                SepFastFloat.TryParseDouble(span, out var d, decimalSeparator, allowSpecial: false, allowLeadingWhitespace: true))
             {
                 value = Unsafe.As<double, T>(ref d);
                 return true;
@@ -604,13 +604,13 @@ public class SepReaderState : IDisposable
     static bool TryParseGroupedFastFloat<T>(ReadOnlySpan<char> span, char decimalSeparator, char groupSeparator, out T value)
     {
         if (typeof(T) == typeof(float) &&
-            FastFloat.TryParseGrouped<char, float>(span, decimalSeparator, groupSeparator, out var f))
+            SepFastFloat.TryParseGrouped<char, float>(span, decimalSeparator, groupSeparator, out var f))
         {
             value = Unsafe.As<float, T>(ref f);
             return true;
         }
         if (typeof(T) == typeof(double) &&
-            FastFloat.TryParseGrouped<char, double>(span, decimalSeparator, groupSeparator, out var d))
+            SepFastFloat.TryParseGrouped<char, double>(span, decimalSeparator, groupSeparator, out var d))
         {
             value = Unsafe.As<double, T>(ref d);
             return true;

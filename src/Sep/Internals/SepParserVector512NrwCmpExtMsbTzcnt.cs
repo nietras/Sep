@@ -2,7 +2,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static System.Runtime.CompilerServices.Unsafe;
-using static nietras.SeparatedValues.SepDefaults;
 using static nietras.SeparatedValues.SepParseMask;
 using Vec = System.Runtime.Intrinsics.Vector512;
 using VecUI16 = System.Runtime.Intrinsics.Vector512<ushort>;

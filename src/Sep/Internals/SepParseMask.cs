@@ -60,7 +60,6 @@ static partial class SepParseMask
         while (mask != 0);
         return ref colInfosRef;
     }
-
 #if NET10_0_OR_GREATER
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ref int ParseSeparatorsMaskCompressed(
@@ -82,7 +81,6 @@ static partial class SepParseMask
         }
         return ref Add(ref colEndsRef, count);
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static unsafe ref int ParseSeparatorsMaskVbmi2(nuint mask, int count, int charsIndex, ref int colEndsRef)
     {
@@ -112,7 +110,6 @@ static partial class SepParseMask
         }
         return ref Add(ref colEndsRef, count);
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static unsafe void StoreSeparatorPositions(int* destination, Vector128<byte> positions, Vector512<int> origin, int count)
     {
@@ -138,7 +135,6 @@ static partial class SepParseMask
         if (SizeOf<nuint>() == sizeof(ulong)) { mask ^= mask << 32; }
         return mask;
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ref TColInfo ParseQuotedMask<TColInfo, TColInfoMethods>(
         nuint separatorsMask, nuint separatorLineEndingsMask, nuint specialCharMask,
@@ -159,7 +155,6 @@ static partial class SepParseMask
                 ref rowLineEndingOffset, ref quoteCount,
                 ref colInfosRef, ref lineNumber);
         }
-
         var mask = separatorLineEndingsMask & ~quotedMask;
         while (mask != 0)
         {
@@ -188,7 +183,6 @@ static partial class SepParseMask
         quoteCount += (nuint)BitOperations.PopCount(quotesMask);
         return ref colInfosRef;
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ref TColInfo ParseAnyCharsMask<TColInfo, TColInfoMethods>(
         nuint mask, char separator,
@@ -210,7 +204,6 @@ static partial class SepParseMask
         while (mask != 0 && (rowLineEndingOffset == 0));
         return ref colInfosRef;
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ref TColInfo ParseAnyChar<TColInfo, TColInfoMethods>(
         scoped ref char charsRef, int charsIndex, int relativeIndex, char separator,
@@ -226,10 +219,7 @@ static partial class SepParseMask
                 // If next char is a line feed, don't count it in line number,
                 // but let that happen on the line feed when handled next.
                 var oneCharAhead = Add(ref charsRef, relativeIndex + 1);
-                if (oneCharAhead != LineFeed)
-                {
-                    ++lineNumber;
-                }
+                if (oneCharAhead != LineFeed) { ++lineNumber; }
                 goto RETURN;
             }
             if (c == LineFeed)
@@ -237,9 +227,10 @@ static partial class SepParseMask
                 ++lineNumber;
                 goto RETURN;
             }
-            if (c != Quote) goto RETURN;
+            if (c != Quote) { goto RETURN; }
         }
-        if (c == separator) goto ADDCOLEND;
+        if (c == separator) { goto ADDCOLEND; }
+
         if (c == CarriageReturn)
         {
             // If \r=CR, we should always be able to look 1 ahead, and if char not valid should not be \n=LF
@@ -265,7 +256,6 @@ static partial class SepParseMask
     RETURN:
         return ref colInfosRef;
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ref TColInfo ParseSeparatorsLineEndingsMasks<TColInfo, TColInfoMethods>(
         nuint separatorsMask, nuint separatorsLineEndingsMask,
@@ -318,7 +308,6 @@ static partial class SepParseMask
         }
         return ref colInfosRefCurrent;
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ref TColInfo ParseLineEndingMask<TColInfo, TColInfoMethods>(
         nuint lineEndingsMask,
@@ -342,7 +331,6 @@ static partial class SepParseMask
         ++lineNumber;
         return ref colInfosRefCurrent;
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static ref TColInfo ParseSeparatorsLineEndingsMask<TColInfo, TColInfoMethods>(
         nuint mask, char separator,
@@ -363,7 +351,6 @@ static partial class SepParseMask
         while (mask != 0 && (rowLineEndingOffset == 0));
         return ref colInfosRef;
     }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static ref TColInfo ParseSeparatorLineEndingChar<TColInfo, TColInfoMethods>(
         scoped ref char charsRef, int charsIndex, int relativeIndex, char separator,
@@ -372,15 +359,13 @@ static partial class SepParseMask
         where TColInfoMethods : ISepColInfoMethods<TColInfo>
     {
         var c = Add(ref charsRef, relativeIndex);
-        if (c == separator) goto ADDCOLEND;
+        if (c == separator) { goto ADDCOLEND; }
+
         if (c == CarriageReturn)
         {
             // If \r=CR, we should always be able to look 1 ahead, and if char not valid should not be \n=LF
             var oneCharAhead = Add(ref charsRef, relativeIndex + 1);
-            if (oneCharAhead == LineFeed)
-            {
-                ++rowLineEndingOffset;
-            }
+            if (oneCharAhead == LineFeed) { ++rowLineEndingOffset; }
             goto NEWLINE;
         }
         if (c == LineFeed) { goto NEWLINE; }

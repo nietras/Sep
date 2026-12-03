@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -34,7 +34,6 @@ public class SepReaderFastFloatTest
         AssertReaderMatchesBcl(text, CultureInfo.InvariantCulture, disableFastFloat: false, '.');
         AssertReaderMatchesBcl(text, CultureInfo.InvariantCulture, disableFastFloat: true, '\0');
     }
-
     [TestMethod]
     [DataRow("de-DE", "123,456789")]
     [DataRow("de-DE", "1.234.567,89")]
@@ -48,7 +47,6 @@ public class SepReaderFastFloatTest
         AssertReaderMatchesBcl(text, culture, disableFastFloat: false, culture.NumberFormat.NumberDecimalSeparator[0]);
         AssertReaderMatchesBcl(text, culture, disableFastFloat: true, '\0');
     }
-
     [TestMethod]
     [DataRow("en-US", "1,234,567.89")]
     [DataRow("en-US", "1,23,4")]
@@ -65,7 +63,6 @@ public class SepReaderFastFloatTest
         AssertReaderMatchesBcl(text, culture, disableFastFloat: false);
         AssertReaderMatchesBcl(text, culture, disableFastFloat: true, '\0');
     }
-
     [TestMethod]
     public void GroupedNumbers_LongMantissas_MatchBcl()
     {
@@ -77,7 +74,6 @@ public class SepReaderFastFloatTest
             AssertReaderMatchesBcl(text, CultureInfo.InvariantCulture, disableFastFloat: true, '\0');
         }
     }
-
     [TestMethod]
     public void GroupedNumbers_WhitespaceAndLongBoundaries_MatchBcl()
     {
@@ -97,7 +93,6 @@ public class SepReaderFastFloatTest
             }
         }
     }
-
     [TestMethod]
     [DataRow("en-US")]
     [DataRow("de-DE")]
@@ -117,7 +112,6 @@ public class SepReaderFastFloatTest
             AssertReaderMatchesBcl(text, culture, disableFastFloat: true, '\0');
         }
     }
-
     [TestMethod]
     [DataRow("__", "1__234__567.89")]
     [DataRow("e", "1e2")]
@@ -132,7 +126,6 @@ public class SepReaderFastFloatTest
         AssertReaderMatchesBcl(text, culture, disableFastFloat: false, '\0');
         AssertReaderMatchesBcl(text, culture, disableFastFloat: true, '\0');
     }
-
     [TestMethod]
     public void GroupSeparators_AtEveryPosition_MatchBcl()
     {
@@ -154,7 +147,6 @@ public class SepReaderFastFloatTest
             }
         }
     }
-
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
@@ -169,14 +161,13 @@ public class SepReaderFastFloatTest
         Assert.IsTrue(reader.MoveNext());
         var row = reader.Current;
         var range = row[0..2];
-        CollectionAssert.AreEqual(new[] { 1234.5, -12345.25 }, range.ParseToArray<double>());
-        CollectionAssert.AreEqual(new[] { 1234.5f, -12345.25f }, range.Parse<float>().ToArray());
-        CollectionAssert.AreEqual(new double?[] { 1234.5, -12345.25, null }, row[0..3].TryParse<double>().ToArray());
+        Assert.AreSequenceEqual(new[] { 1234.5, -12345.25 }, range.ParseToArray<double>());
+        Assert.AreSequenceEqual(new[] { 1234.5f, -12345.25f }, range.Parse<float>().ToArray());
+        Assert.AreSequenceEqual(new double?[] { 1234.5, -12345.25, null }, row[0..3].TryParse<double>().ToArray());
         var indices = row[new[] { 1, 0 }];
-        CollectionAssert.AreEqual(new[] { -12345.25, 1234.5 }, indices.ParseToArray<double>());
-        CollectionAssert.AreEqual(new float?[] { -12345.25f, 1234.5f }, indices.TryParse<float>().ToArray());
+        Assert.AreSequenceEqual(new[] { -12345.25, 1234.5 }, indices.ParseToArray<double>());
+        Assert.AreSequenceEqual(new float?[] { -12345.25f, 1234.5f }, indices.TryParse<float>().ToArray());
     }
-
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
@@ -197,7 +188,6 @@ public class SepReaderFastFloatTest
         Assert.AreEqual(1234.5, d);
         Assert.AreEqual(1234.5f, col.TryParse<float>());
     }
-
     [TestMethod]
     public void CustomReadOnlyCultures_MatchBcl()
     {
@@ -262,7 +252,6 @@ public class SepReaderFastFloatTest
         AssertReaderMatchesBcl("-9.5", special, false, '.');
         AssertReaderMatchesBcl("NaN", special, false, '.');
     }
-
     [TestMethod]
     public void SpecificCultures_MatchBcl()
     {
@@ -280,7 +269,6 @@ public class SepReaderFastFloatTest
             }
         }
     }
-
     [TestMethod]
     public void MutableCulture_UsesCurrentFormattingAfterReaderCreation()
     {
@@ -305,7 +293,6 @@ public class SepReaderFastFloatTest
         Assert.AreEqual(15.0, groupedValue);
         Assert.AreEqual(15.0f, reader.Current[0].TryParse<float>());
     }
-
     [TestMethod]
     public void NullCulture_UsesCurrentCultureAtParseTime()
     {
@@ -333,7 +320,6 @@ public class SepReaderFastFloatTest
             CultureInfo.CurrentCulture = previous;
         }
     }
-
     [TestMethod]
     public void LongMantissa_PreservesCorrectValueOnDotNet8()
     {
@@ -344,7 +330,6 @@ public class SepReaderFastFloatTest
         Assert.IsTrue(reader.Current[0].TryParse<double>(out var value));
         Assert.AreEqual(1e-300, value);
     }
-
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
@@ -354,10 +339,9 @@ public class SepReaderFastFloatTest
         var text = "A|B\n" + string.Concat(Enumerable.Repeat("1.25|x\n", count));
         using var reader = new Sep('|').Reader(o => o with { DisableFastFloat = disabled }).FromText(text);
         var values = reader.ParallelEnumerate(static row => row[0].Parse<double>(), degreeOfParallelism: 2).ToArray();
-        Assert.AreEqual(count, values.Length);
+        Assert.HasCount(count, values);
         Assert.IsTrue(values.All(static value => value == 1.25));
     }
-
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
@@ -373,11 +357,10 @@ public class SepReaderFastFloatTest
         var values = reader.ParallelEnumerate(static row =>
             (Double: row[0].Parse<double>(), Single: row[0].TryParse<float>(), Other: row[1].TryParse<double>()),
             degreeOfParallelism: 2).ToArray();
-        Assert.AreEqual(count, values.Length);
+        Assert.HasCount(count, values);
         Assert.IsTrue(values.All(static value => value.Double == 1234.5 &&
             value.Single == 1234.5f && value.Other == -12345.25));
     }
-
     static SepReader CreateReader(string value, CultureInfo? culture, bool disableFastFloat) =>
         new Sep('|').Reader(o => o with { CultureInfo = culture, DisableFastFloat = disableFastFloat })
             .FromText($"A|B\n{value}|x\n");
@@ -387,7 +370,10 @@ public class SepReaderFastFloatTest
         var expectedDoubleOk = double.TryParse(text, culture, out var expectedDouble);
         var expectedSingleOk = float.TryParse(text, culture, out var expectedSingle);
         using var reader = CreateReader(text, culture, disableFastFloat);
-        if (expectedSeparator.HasValue) Assert.AreEqual(expectedSeparator.Value, reader._fastFloatDecimalSeparatorOrZero, text);
+        if (expectedSeparator.HasValue)
+        {
+            Assert.AreEqual(expectedSeparator.Value, reader._fastFloatDecimalSeparatorOrZero, text);
+        }
         Assert.IsTrue(reader.MoveNext(), text);
         var col = reader.Current[0];
 
@@ -405,19 +391,13 @@ public class SepReaderFastFloatTest
             Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedDouble), BitConverter.DoubleToInt64Bits(nullableDouble!.Value), text);
             Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedDouble), BitConverter.DoubleToInt64Bits(col.Parse<double>()), text);
         }
-        else
-        {
-            Assert.ThrowsExactly<FormatException>(() => reader.Current[0].Parse<double>(), text);
-        }
+        else { Assert.ThrowsExactly<FormatException>(() => reader.Current[0].Parse<double>(), text); }
 
         if (expectedSingleOk)
         {
             Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingle), BitConverter.SingleToInt32Bits(nullableSingle!.Value), text);
             Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingle), BitConverter.SingleToInt32Bits(col.Parse<float>()), text);
         }
-        else
-        {
-            Assert.ThrowsExactly<FormatException>(() => reader.Current[0].Parse<float>(), text);
-        }
+        else { Assert.ThrowsExactly<FormatException>(() => reader.Current[0].Parse<float>(), text); }
     }
 }

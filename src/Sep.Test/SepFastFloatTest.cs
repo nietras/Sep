@@ -104,7 +104,6 @@ public class SepFastFloatTest
         CheckDouble(Encoding.UTF8.GetBytes(s), failures);
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DynamicData(nameof(EdgeCases))]
     public void Single_EdgeCases_MatchSingleParse(string s)
@@ -113,7 +112,6 @@ public class SepFastFloatTest
         CheckSingle(Encoding.UTF8.GetBytes(s), failures);
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DynamicData(nameof(InvalidInputs))]
     public void InvalidInputs_ReturnFalse(string s)
@@ -124,7 +122,6 @@ public class SepFastFloatTest
         Assert.IsFalse(SepFastFloat.TryParseDouble(s.AsSpan(), out _), $"UTF-16 TryParseDouble accepted \"{s}\"");
         Assert.IsFalse(SepFastFloat.TryParseSingle(s.AsSpan(), out _), $"UTF-16 TryParseSingle accepted \"{s}\"");
     }
-
     [TestMethod]
     [DataRow("12,34567890")]
     [DataRow("-123456789,01234567e-12")]
@@ -146,7 +143,6 @@ public class SepFastFloatTest
         Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingle), BitConverter.SingleToInt32Bits(f8));
         Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingle), BitConverter.SingleToInt32Bits(f16));
     }
-
     [TestMethod]
     public void GroupSeparators_BothEncodings()
     {
@@ -157,14 +153,21 @@ public class SepFastFloatTest
         })
         {
             foreach (var integer in new[] { "0000", "12", "1234567", "9007199254740993", "000000000000000001", "9999999999999999999" })
+            {
                 foreach (var (suffix, fractionDigits) in new[] { ("", 0), (point + "5", 1), (point + "01e-2", 2) })
+                {
                     foreach (var sign in new[] { "", "-", "+", "\t-" })
+                    {
                         for (var position = 1; position < integer.Length; position++)
                         {
-                            if (integer.Length + fractionDigits > 19) continue;
+                            if (integer.Length + fractionDigits > 19) { continue; }
+
                             var grouped = integer.Insert(position, group.ToString());
-                            foreach (var groupedInteger in new[] { grouped, position + 1 < integer.Length
-                    ? grouped.Insert(position + 2, group.ToString()) : grouped })
+                            foreach (var groupedInteger in new[]
+                            {
+                                grouped,
+                                position + 1 < integer.Length ? grouped.Insert(position + 2, group.ToString()) : grouped,
+                            })
                             {
                                 var text = sign + groupedInteger + suffix;
                                 var bytes = Encoding.UTF8.GetBytes(text);
@@ -180,9 +183,11 @@ public class SepFastFloatTest
                                 Assert.AreEqual(BitConverter.SingleToInt32Bits(f), BitConverter.SingleToInt32Bits(f8), text);
                             }
                         }
+                    }
+                }
+            }
         }
     }
-
     [TestMethod]
     public void GroupSeparators_RandomizedMatchesBcl()
     {
@@ -206,7 +211,6 @@ public class SepFastFloatTest
             Assert.AreEqual(f, BitConverter.SingleToInt32Bits(f8), text);
         }
     }
-
     [TestMethod]
     public void GroupSeparators_UnicodeUtf16()
     {
@@ -222,7 +226,6 @@ public class SepFastFloatTest
         Assert.IsFalse(SepFastFloat.TryParseGrouped<byte, double>(Encoding.UTF8.GetBytes(text), ',', group, out _));
         Assert.IsFalse(SepFastFloat.TryParseGrouped<byte, float>(Encoding.UTF8.GetBytes(text), ',', group, out _));
     }
-
     [TestMethod]
     public void GroupSeparators_AsciiCharactersMatchBcl()
     {
@@ -230,7 +233,8 @@ public class SepFastFloatTest
         for (var c = 1; c < 128; c++)
         {
             var group = (char)c;
-            if (group is '.' or '+' or '-' or 'e' or 'E' || (uint)(group - '0') <= 9) continue;
+            if (group is '.' or '+' or '-' or 'e' or 'E' || (uint)(group - '0') <= 9) { continue; }
+
             culture.NumberFormat.NumberGroupSeparator = group.ToString();
             var text = $"12{group}345.67";
             var expectedDouble = double.TryParse(text, Styles, culture, out var d);
@@ -246,7 +250,6 @@ public class SepFastFloatTest
             Assert.AreEqual(BitConverter.SingleToInt32Bits(f), BitConverter.SingleToInt32Bits(f8), text);
         }
     }
-
     [TestMethod]
     public void GroupSeparators_BoundariesAndExtremeExponents()
     {
@@ -270,7 +273,8 @@ public class SepFastFloatTest
             Assert.AreEqual(supported, okD8, text);
             Assert.AreEqual(supported, okF16, text);
             Assert.AreEqual(supported, okF8, text);
-            if (!supported) continue;
+            if (!supported) { continue; }
+
             var d = BitConverter.DoubleToInt64Bits(double.Parse(text, Styles, Invariant));
             var f = BitConverter.SingleToInt32Bits(float.Parse(text, Styles, Invariant));
             Assert.AreEqual(d, BitConverter.DoubleToInt64Bits(d16), text);
@@ -279,7 +283,6 @@ public class SepFastFloatTest
             Assert.AreEqual(f, BitConverter.SingleToInt32Bits(f8), text);
         }
     }
-
     [TestMethod]
     public void GroupSeparators_UnsupportedCasesReturnFalse()
     {
@@ -299,7 +302,6 @@ public class SepFastFloatTest
         Assert.IsFalse(SepFastFloat.TryParseDouble("1,234".AsSpan(), out _));
         Assert.IsFalse(SepFastFloat.TryParseGrouped<char, double>("1e2".AsSpan(), '.', 'e', out _));
     }
-
     [TestMethod]
     public void GroupSeparators_ConflictingSyntaxIsRejected()
     {
@@ -317,12 +319,12 @@ public class SepFastFloatTest
         Assert.IsTrue(SepFastFloat.TryParseGrouped<char, double>("1\u00802".AsSpan(), '.', '\u0080', out var value));
         Assert.AreEqual(12.0, value);
     }
-
     [TestMethod]
     public void GroupSeparators_MutatedInputMatchesBclWhenAccepted()
     {
         const string source = "-12,345.678e-2";
         for (var position = 0; position < source.Length; position++)
+        {
             for (var c = 0; c < 256; c++)
             {
                 var chars = source.ToCharArray();
@@ -348,8 +350,8 @@ public class SepFastFloatTest
                     Assert.AreEqual(BitConverter.SingleToInt32Bits(expected), BitConverter.SingleToInt32Bits(f8), text);
                 }
             }
+        }
     }
-
     [TestMethod]
     public void DecimalComma_RandomizedMatchesBcl()
     {
@@ -358,12 +360,15 @@ public class SepFastFloatTest
         RunParallel(267, 200_000, failures, (rng, f) =>
         {
             var source = BitConverter.Int64BitsToDouble(rng.NextInt64(long.MinValue, long.MaxValue));
-            if (!double.IsFinite(source)) return;
+            if (!double.IsFinite(source)) { return; }
+
             Span<byte> bytes = stackalloc byte[128];
             Assert.IsTrue(source.TryFormat(bytes, out var length, rng.Next(2) == 0 ? "R" : "E16", Invariant));
             var utf8 = bytes.Slice(0, length);
             for (var i = 0; i < utf8.Length; i++)
-                if (utf8[i] == '.') utf8[i] = (byte)',';
+            {
+                if (utf8[i] == '.') { utf8[i] = (byte)','; }
+            }
             Span<char> chars = stackalloc char[128];
             var utf16 = chars.Slice(0, Encoding.UTF8.GetChars(utf8, chars));
 
@@ -378,12 +383,13 @@ public class SepFastFloatTest
                 BitConverter.DoubleToInt64Bits(expectedDouble) != BitConverter.DoubleToInt64Bits(double16) ||
                 BitConverter.SingleToInt32Bits(expectedSingle) != BitConverter.SingleToInt32Bits(single8) ||
                 BitConverter.SingleToInt32Bits(expectedSingle) != BitConverter.SingleToInt32Bits(single16))
+            {
                 f.Add($"comma decimal mismatch: \"{Show(utf8)}\"");
+            }
             f.Checked++;
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow("1234567\u013012345678")]
     [DataRow("12345678\u013112345678")]
@@ -400,7 +406,6 @@ public class SepFastFloatTest
         Assert.IsFalse(SepFastFloat.TryParseDouble(s.AsSpan(), out _));
         Assert.IsFalse(SepFastFloat.TryParseSingle(s.AsSpan(), out _));
     }
-
     [TestMethod]
     public void Utf16_ShortDigitRuns()
     {
@@ -423,11 +428,12 @@ public class SepFastFloatTest
                 if (!okDouble || !okSingle ||
                     expectedDouble != BitConverter.DoubleToInt64Bits(d) ||
                     expectedSingle != BitConverter.SingleToInt32Bits(f))
+                {
                     Assert.Fail($"Short digit run \"{s}\": double accepted={okDouble}, expected=0x{expectedDouble:X16}, actual=0x{BitConverter.DoubleToInt64Bits(d):X16}; " +
                         $"float accepted={okSingle}, expected=0x{expectedSingle:X8}, actual=0x{BitConverter.SingleToInt32Bits(f):X8}");
+                }
             }
         }
-
         foreach (var invalid in new[] { '/', ':', '\u0130', '\uFF10', '\u8000', '\uFFFF', '\uD800', '\0' })
         {
             for (var position = 0; position < 4; position++)
@@ -436,11 +442,12 @@ public class SepFastFloatTest
                 "0.1234e-2".AsSpan().CopyTo(chars);
                 chars[2 + position] = invalid;
                 if (SepFastFloat.TryParseDouble(chars, out _) || SepFastFloat.TryParseSingle(chars, out _))
+                {
                     Assert.Fail($"Accepted invalid digit run: \"{chars}\"");
+                }
             }
         }
     }
-
     [TestMethod]
     public void DigitRuns_AllByteValuesInEveryLane()
     {
@@ -460,17 +467,20 @@ public class SepFastFloatTest
                 var okSingle8 = SepFastFloat.TryParseSingle(bytes, out var f8);
                 var okSingle16 = SepFastFloat.TryParseSingle(chars, out var f16);
                 if (okDouble8 != valid || okDouble16 != valid || okSingle8 != valid || okSingle16 != valid)
+                {
                     Assert.Fail($"Unexpected acceptance for code {code:X2} at digit {position}");
+                }
                 if (valid &&
                     (BitConverter.DoubleToInt64Bits(d8) != BitConverter.DoubleToInt64Bits(double.Parse(chars, Invariant)) ||
                      BitConverter.DoubleToInt64Bits(d16) != BitConverter.DoubleToInt64Bits(d8) ||
                      BitConverter.SingleToInt32Bits(f8) != BitConverter.SingleToInt32Bits(float.Parse(chars, Invariant)) ||
                      BitConverter.SingleToInt32Bits(f16) != BitConverter.SingleToInt32Bits(f8)))
+                {
                     Assert.Fail($"Unexpected value for code {code:X2} at digit {position}");
+                }
             }
         }
     }
-
     [TestMethod]
     public void IntegerDigitRuns_Boundaries()
     {
@@ -491,7 +501,6 @@ public class SepFastFloatTest
         }
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow("NaN")]
     [DataRow("-Infinity")]
@@ -502,7 +511,6 @@ public class SepFastFloatTest
         Assert.IsFalse(SepFastFloat.TryParseDouble(Encoding.UTF8.GetBytes(s), out _, allowSpecial: false));
         Assert.IsFalse(SepFastFloat.TryParseSingle(Encoding.UTF8.GetBytes(s), out _, allowSpecial: false));
     }
-
     [TestMethod]
     [DataRow("  1.5")]
     [DataRow("\t-0")]
@@ -524,7 +532,6 @@ public class SepFastFloatTest
         Assert.AreEqual(expectedSingle, BitConverter.SingleToInt32Bits(f8));
         Assert.AreEqual(expectedSingle, BitConverter.SingleToInt32Bits(f16));
     }
-
     [TestMethod]
     [DataRow(" ")]
     [DataRow("\t\r\n")]
@@ -540,7 +547,6 @@ public class SepFastFloatTest
         Assert.IsFalse(SepFastFloat.TryParseSingle(bytes, out _, allowLeadingWhitespace: true));
         Assert.IsFalse(SepFastFloat.TryParseSingle(s.AsSpan(), out _, allowLeadingWhitespace: true));
     }
-
     [TestMethod]
     [DataRow("9007199254740993.00000000000000000000", true)]
     [DataRow("9007199254740993.00000000000000000001", false)]
@@ -559,7 +565,6 @@ public class SepFastFloatTest
             Assert.AreEqual(expected, BitConverter.DoubleToInt64Bits(utf16));
         }
     }
-
     [TestMethod]
     [DataRow("16777217.00000000000000000000", true)]
     [DataRow("16777217.00000000000000000001", false)]
@@ -576,7 +581,6 @@ public class SepFastFloatTest
             Assert.AreEqual(expected, BitConverter.SingleToInt32Bits(utf16));
         }
     }
-
     [TestMethod]
     [DataRow("0", 0x0000000000000000L)]
     [DataRow("-0", unchecked((long)0x8000000000000000UL))]
@@ -600,14 +604,26 @@ public class SepFastFloatTest
     [DataRow("-12.5", unchecked((long)0xC029000000000000UL))]
     public void Double_KnownBitPatterns(string s, long expectedBits)
     {
+        ArgumentNullException.ThrowIfNull(s);
         var utf8 = Encoding.UTF8.GetBytes(s);
         Assert.AreEqual(expectedBits, BitConverter.DoubleToInt64Bits(double.Parse(utf8, Styles, Invariant)));
-        if (SepFastFloat.TryParseDouble(utf8, out var d)) Assert.AreEqual(expectedBits, BitConverter.DoubleToInt64Bits(d));
-        else Assert.IsTrue(s.Length > 20, $"\"{s}\" should take the fast path");
-        if (SepFastFloat.TryParseDouble(s.AsSpan(), out var d16)) Assert.AreEqual(expectedBits, BitConverter.DoubleToInt64Bits(d16));
-        else Assert.IsTrue(s.Length > 20, $"UTF-16 \"{s}\" should take the fast path");
+        if (SepFastFloat.TryParseDouble(utf8, out var d))
+        {
+            Assert.AreEqual(expectedBits, BitConverter.DoubleToInt64Bits(d));
+        }
+        else
+        {
+            Assert.IsGreaterThan(20, s.Length, $"\"{s}\" should take the fast path");
+        }
+        if (SepFastFloat.TryParseDouble(s.AsSpan(), out var d16))
+        {
+            Assert.AreEqual(expectedBits, BitConverter.DoubleToInt64Bits(d16));
+        }
+        else
+        {
+            Assert.IsGreaterThan(20, s.Length, $"UTF-16 \"{s}\" should take the fast path");
+        }
     }
-
     [TestMethod]
     [DataRow("16777217", 0x4B800000)] // 2^24 + 1 is a tie: rounds to even
     [DataRow("16777219", 0x4B800002)]
@@ -625,14 +641,26 @@ public class SepFastFloatTest
     [DataRow("1.000000059604644776", 0x3F800001)] // just above the tie
     public void Single_KnownBitPatterns(string s, int expectedBits)
     {
+        ArgumentNullException.ThrowIfNull(s);
         var utf8 = Encoding.UTF8.GetBytes(s);
         Assert.AreEqual(expectedBits, BitConverter.SingleToInt32Bits(float.Parse(utf8, Styles, Invariant)));
-        if (SepFastFloat.TryParseSingle(utf8, out var f)) Assert.AreEqual(expectedBits, BitConverter.SingleToInt32Bits(f));
-        else Assert.IsTrue(s.Length > 20, $"\"{s}\" should take the fast path");
-        if (SepFastFloat.TryParseSingle(s.AsSpan(), out var f16)) Assert.AreEqual(expectedBits, BitConverter.SingleToInt32Bits(f16));
-        else Assert.IsTrue(s.Length > 20, $"UTF-16 \"{s}\" should take the fast path");
+        if (SepFastFloat.TryParseSingle(utf8, out var f))
+        {
+            Assert.AreEqual(expectedBits, BitConverter.SingleToInt32Bits(f));
+        }
+        else
+        {
+            Assert.IsGreaterThan(20, s.Length, $"\"{s}\" should take the fast path");
+        }
+        if (SepFastFloat.TryParseSingle(s.AsSpan(), out var f16))
+        {
+            Assert.AreEqual(expectedBits, BitConverter.SingleToInt32Bits(f16));
+        }
+        else
+        {
+            Assert.IsGreaterThan(20, s.Length, $"UTF-16 \"{s}\" should take the fast path");
+        }
     }
-
     [TestMethod]
     [DataRow("0")]
     [DataRow("1")]
@@ -671,7 +699,6 @@ public class SepFastFloatTest
         Assert.IsTrue(SepFastFloat.TryParseSingle(utf8, out var f), $"TryParseSingle fell back for \"{s}\"");
         Assert.AreEqual(BitConverter.SingleToInt32Bits(float.Parse(utf8, Styles, Invariant)), BitConverter.SingleToInt32Bits(f));
     }
-
     [TestMethod]
     public void LongMantissas()
     {
@@ -700,12 +727,14 @@ public class SepFastFloatTest
             CheckDouble(utf8, failures);
             CheckSingle(utf8, failures);
         }
-
         Span<byte> buffer = stackalloc byte[832];
         for (var n = 0; n < 200; n++)
         {
             var len = rng.Next(20, 801);
-            for (var k = 0; k < len; k++) buffer[k] = (byte)('0' + rng.Next(10));
+            for (var k = 0; k < len; k++)
+            {
+                buffer[k] = (byte)('0' + rng.Next(10));
+            }
             if (rng.Next(2) == 0)
             {
                 var point = rng.Next(len + 1);
@@ -722,7 +751,6 @@ public class SepFastFloatTest
             CheckDouble(buffer.Slice(0, len), failures);
             CheckSingle(buffer.Slice(0, len), failures);
         }
-
         // Long but easily decided mantissas must not need the fallback.
         Assert.IsTrue(SepFastFloat.TryParseDouble(Encoding.UTF8.GetBytes("1" + new string('0', 800)), out var inf));
         Assert.AreEqual(double.PositiveInfinity, inf);
@@ -730,7 +758,6 @@ public class SepFastFloatTest
         Assert.AreEqual(1.0, one);
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow(800)]
     [DataRow(1200)]
@@ -744,12 +771,11 @@ public class SepFastFloatTest
         Assert.AreEqual(expected, BitConverter.DoubleToInt64Bits(utf8));
         Assert.AreEqual(expected, BitConverter.DoubleToInt64Bits(utf16));
     }
-
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
     public void NeverReadsOutsideTheSpan()
     {
         // Inputs placed flush against inaccessible pages: reading a single byte past either end would crash.
-        if (!OperatingSystem.IsWindows()) return;
         const int Page = 4096;
         var block = VirtualAlloc(IntPtr.Zero, 3 * Page, MemCommit | MemReserve, PageReadWrite);
         Assert.AreNotEqual(IntPtr.Zero, block);
@@ -760,15 +786,28 @@ public class SepFastFloatTest
             var usable = block + Page;
 
             var inputs = new List<byte[]>();
-            foreach (var item in EdgeCases) inputs.Add(Encoding.UTF8.GetBytes((string)item[0]));
-            foreach (var item in InvalidInputs) inputs.Add(Encoding.UTF8.GetBytes((string)item[0]));
+            foreach (var item in EdgeCases)
+            {
+                inputs.Add(Encoding.UTF8.GetBytes((string)item[0]));
+            }
+            foreach (var item in InvalidInputs)
+            {
+                inputs.Add(Encoding.UTF8.GetBytes((string)item[0]));
+            }
             foreach (var text in new[] { "1,2", "-1,234.567890123e-2", "1,2345678901234567890" })
+            {
                 for (var length = 0; length <= text.Length; length++)
+                {
                     inputs.Add(Encoding.UTF8.GetBytes(text[..length]));
+                }
+            }
             var rng = new Random(77);
             Span<byte> buffer = stackalloc byte[128];
             Span<char> charBuffer = stackalloc char[1024];
-            for (var n = 0; n < 5000; n++) inputs.Add(buffer.Slice(0, RandomNumberString(rng, buffer, maxDigits: 30, maxExponent: 330)).ToArray());
+            for (var n = 0; n < 5000; n++)
+            {
+                inputs.Add(buffer.Slice(0, RandomNumberString(rng, buffer, maxDigits: 30, maxExponent: 330)).ToArray());
+            }
             for (var n = 0; n < 2000; n++)
             {
                 var d = BitConverter.Int64BitsToDouble(rng.NextInt64(long.MinValue, long.MaxValue));
@@ -777,7 +816,6 @@ public class SepFastFloatTest
                 Assert.IsTrue(TypicalDouble(rng).TryFormat(buffer, out written, TypicalFormats[rng.Next(TypicalFormats.Length)], Invariant));
                 inputs.Add(buffer.Slice(0, written).ToArray());
             }
-
             foreach (var input in inputs)
             {
                 var okDouble = SepFastFloat.TryParseDouble(input, out var expectedDouble);
@@ -804,7 +842,6 @@ public class SepFastFloatTest
                     Assert.AreEqual(okGroupedSingle, SepFastFloat.TryParseGrouped<byte, float>(span, '.', ',', out var gf));
                     Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedGroupedSingle), BitConverter.SingleToInt32Bits(gf));
                 }
-
                 var chars = charBuffer.Slice(0, Encoding.UTF8.GetChars(input, charBuffer));
                 okDouble = SepFastFloat.TryParseDouble(chars, out expectedDouble);
                 okSingle = SepFastFloat.TryParseSingle(chars, out expectedSingle);
@@ -838,7 +875,6 @@ public class SepFastFloatTest
             VirtualFree(block, 0, MemRelease);
         }
     }
-
     static Span<byte> NativeSpan(IntPtr address, int length) =>
         MemoryMarshal.CreateSpan(ref Unsafe.AddByteOffset(ref Unsafe.NullRef<byte>(), address), length);
 
@@ -873,10 +909,8 @@ public class SepFastFloatTest
                 CheckSingle(utf8, failures);
             }
         }
-
         failures.AssertNone(TestContext);
     }
-
     // ------------------------------------------------------------------------------------------------------------
     // Randomized tests (fixed seeds)
     // ------------------------------------------------------------------------------------------------------------
@@ -895,13 +929,13 @@ public class SepFastFloatTest
         {
             Span<byte> buffer = stackalloc byte[512];
             var d = BitConverter.Int64BitsToDouble(rng.NextInt64(long.MinValue, long.MaxValue));
-            if (!double.IsFinite(d)) return;
+            if (!double.IsFinite(d)) { return; }
+
             foreach (var format in RoundTripDoubleFormats)
             {
                 Assert.IsTrue(d.TryFormat(buffer, out var n, format, Invariant));
                 CheckDouble(buffer.Slice(0, n), f, expected: RoundTrips(format) ? d : null);
             }
-
             var abs = Math.Abs(d);
             if (abs < 1e25 && abs > 1e-25)
             {
@@ -911,7 +945,6 @@ public class SepFastFloatTest
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow(11)]
     [DataRow(12)]
@@ -933,7 +966,6 @@ public class SepFastFloatTest
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow(21)]
     [DataRow(22)]
@@ -948,7 +980,6 @@ public class SepFastFloatTest
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow(31)]
     public void Double_RandomMutations(int seed)
@@ -965,7 +996,6 @@ public class SepFastFloatTest
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     public void Double_NearPowersOfTwo()
     {
@@ -977,7 +1007,8 @@ public class SepFastFloatTest
             ReadOnlySpan<double> nearby = [Math.BitDecrement(p), p, Math.BitIncrement(p)];
             foreach (var d in nearby)
             {
-                if (!double.IsFinite(d) || d <= 0) continue;
+                if (!double.IsFinite(d) || d <= 0) { continue; }
+
                 foreach (var format in RoundTripDoubleFormats)
                 {
                     for (var sign = 0; sign < 2; sign++)
@@ -988,9 +1019,9 @@ public class SepFastFloatTest
                     }
                 }
             }
-
             var rng = new Random(k + 5000);
-            if (p > double.Epsilon) CheckDoubleHalfway(Math.BitDecrement(p), rng, local);
+            if (p > double.Epsilon) { CheckDoubleHalfway(Math.BitDecrement(p), rng, local); }
+
             CheckDoubleHalfway(p, rng, local);
             return local;
         }, failures.Merge);
@@ -998,7 +1029,6 @@ public class SepFastFloatTest
         CheckDoubleHalfway(0.0, new Random(3), failures);
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow(41)]
     [DataRow(42)]
@@ -1009,12 +1039,14 @@ public class SepFastFloatTest
         {
             // Random positive finite doubles, biased towards the normal range.
             var bits = (ulong)rng.NextInt64(1, 0x7FEFFFFFFFFFFFFF);
-            if (rng.Next(4) == 0) bits = (bits & 0x000FFFFFFFFFFFFF) | ((ulong)rng.Next(1000, 1100) << 52); // ~[1e-7, 1e23]
+            if (rng.Next(4) == 0)
+            {
+                bits = (bits & 0x000FFFFFFFFFFFFF) | ((ulong)rng.Next(1000, 1100) << 52); // ~[1e-7, 1e23]
+            }
             CheckDoubleHalfway(BitConverter.UInt64BitsToDouble(bits), rng, f);
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     public void Double_ExactTiesRoundToEven()
     {
@@ -1035,29 +1067,32 @@ public class SepFastFloatTest
                 var odd = (BigInteger)(2 * m + 1);
                 odd -= odd % (2 * five);
                 odd += five;
-                if (odd < (BigInteger)(1UL << 53) || odd >= (BigInteger)(1UL << 54)) continue;
+                if (odd < (BigInteger)(1UL << 53) || odd >= (BigInteger)(1UL << 54)) { continue; }
+
                 m = (ulong)((odd - 1) / 2);
             }
-
             (var digits, var exp10) = ExactDecimal(2 * (BigInteger)m + 1, e - 1);
             (digits, exp10) = StripTrailingZeros(digits, exp10);
-            if (digits.Length > 19) continue;
+            if (digits.Length > 19) { continue; }
+
             found++;
             var lo = Math.ScaleB((double)m, e);
             var hi = Math.ScaleB((double)(m + 1), e);
-            if (!double.IsFinite(hi) || lo < 2.2250738585072014E-308) continue;
+            if (!double.IsFinite(hi) || lo < 2.2250738585072014E-308) { continue; }
+
             var even = (m & 1) == 0 ? lo : hi;
             var written = Encoding.UTF8.GetBytes(FormatDecimal(digits, exp10, rng.Next(3)), buffer);
             var utf8 = buffer.Slice(0, written);
-            if (!CheckDouble(utf8, failures)) Assert.Fail($"tie \"{Encoding.UTF8.GetString(utf8)}\" not accepted");
+            if (!CheckDouble(utf8, failures))
+            {
+                Assert.Fail($"tie \"{Encoding.UTF8.GetString(utf8)}\" not accepted");
+            }
             Assert.IsTrue(SepFastFloat.TryParseDouble(utf8, out var actual));
             Assert.AreEqual(BitConverter.DoubleToInt64Bits(even), BitConverter.DoubleToInt64Bits(actual));
         }
-
-        Assert.IsTrue(found > 10_000, $"only {found} ties generated");
+        Assert.IsGreaterThan(10_000, found, $"only {found} ties generated");
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow(101)]
     [DataRow(102)]
@@ -1068,13 +1103,13 @@ public class SepFastFloatTest
         {
             Span<byte> buffer = stackalloc byte[512];
             var x = BitConverter.Int32BitsToSingle(rng.Next(int.MinValue, int.MaxValue));
-            if (!float.IsFinite(x)) return;
+            if (!float.IsFinite(x)) { return; }
+
             foreach (var format in RoundTripSingleFormats)
             {
                 Assert.IsTrue(x.TryFormat(buffer, out var n, format, Invariant));
                 CheckSingle(buffer.Slice(0, n), f, expected: RoundTrips(format) ? x : null);
             }
-
             // Also the double formatting of the float, and of random doubles: forces real rounding to float.
             Assert.IsTrue(((double)x).TryFormat(buffer, out var m, "R", Invariant));
             CheckSingle(buffer.Slice(0, m), f, expected: x);
@@ -1090,7 +1125,6 @@ public class SepFastFloatTest
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     public void Single_StridedSweepOfAllBitPatterns()
     {
@@ -1105,7 +1139,8 @@ public class SepFastFloatTest
             for (long index = chunk; index < total; index += Chunks)
             {
                 var x = BitConverter.UInt32BitsToSingle((uint)(index * Stride));
-                if (!float.IsFinite(x)) continue;
+                if (!float.IsFinite(x)) { continue; }
+
                 Assert.IsTrue(x.TryFormat(buffer, out var n, "R", Invariant));
                 CheckSingle(buffer.Slice(0, n), local);
                 Assert.IsTrue(x.TryFormat(buffer, out n, "E8", Invariant));
@@ -1115,7 +1150,6 @@ public class SepFastFloatTest
         }, failures.Merge);
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow(111)]
     public void Single_RandomTypicalValues(int seed)
@@ -1136,7 +1170,6 @@ public class SepFastFloatTest
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow(121)]
     [DataRow(122)]
@@ -1151,7 +1184,6 @@ public class SepFastFloatTest
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     public void Single_NearPowersOfTwo()
     {
@@ -1163,7 +1195,8 @@ public class SepFastFloatTest
             ReadOnlySpan<float> nearby = [MathF.BitDecrement(p), p, MathF.BitIncrement(p)];
             foreach (var x in nearby)
             {
-                if (!float.IsFinite(x) || x <= 0) continue;
+                if (!float.IsFinite(x) || x <= 0) { continue; }
+
                 foreach (var format in RoundTripSingleFormats)
                 {
                     for (var sign = 0; sign < 2; sign++)
@@ -1174,9 +1207,9 @@ public class SepFastFloatTest
                     }
                 }
             }
-
             var rng = new Random(k + 7000);
-            if (p > float.Epsilon) CheckSingleHalfway(MathF.BitDecrement(p), rng, local);
+            if (p > float.Epsilon) { CheckSingleHalfway(MathF.BitDecrement(p), rng, local); }
+
             CheckSingleHalfway(p, rng, local);
             return local;
         }, failures.Merge);
@@ -1184,7 +1217,6 @@ public class SepFastFloatTest
         CheckSingleHalfway(0.0f, new Random(4), failures);
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     [DataRow(141)]
     public void Single_NearHalfwayPoints(int seed)
@@ -1197,7 +1229,6 @@ public class SepFastFloatTest
         });
         failures.AssertNone(TestContext);
     }
-
     [TestMethod]
     public void Single_ExactTiesRoundToEven()
     {
@@ -1216,29 +1247,32 @@ public class SepFastFloatTest
                 var odd = (BigInteger)(2 * m + 1);
                 odd -= odd % (2 * five);
                 odd += five;
-                if (odd < (1 << 24) || odd >= (1 << 25)) continue;
+                if (odd < (1 << 24) || odd >= (1 << 25)) { continue; }
+
                 m = (uint)((odd - 1) / 2);
             }
-
             (var digits, var exp10) = ExactDecimal(2 * (BigInteger)m + 1, e - 1);
             (digits, exp10) = StripTrailingZeros(digits, exp10);
-            if (digits.Length > 19) continue;
+            if (digits.Length > 19) { continue; }
+
             var lo = MathF.ScaleB(m, e);
             var hi = MathF.ScaleB(m + 1, e);
-            if (!float.IsFinite(hi) || lo < 1.17549435E-38f) continue;
+            if (!float.IsFinite(hi) || lo < 1.17549435E-38f) { continue; }
+
             found++;
             var even = (m & 1) == 0 ? lo : hi;
             var written = Encoding.UTF8.GetBytes(FormatDecimal(digits, exp10, rng.Next(3)), buffer);
             var utf8 = buffer.Slice(0, written);
-            if (!CheckSingle(utf8, failures)) Assert.Fail($"tie \"{Encoding.UTF8.GetString(utf8)}\" not accepted");
+            if (!CheckSingle(utf8, failures))
+            {
+                Assert.Fail($"tie \"{Encoding.UTF8.GetString(utf8)}\" not accepted");
+            }
             Assert.IsTrue(SepFastFloat.TryParseSingle(utf8, out var actual));
             Assert.AreEqual(BitConverter.SingleToInt32Bits(even), BitConverter.SingleToInt32Bits(actual));
         }
-
-        Assert.IsTrue(found > 10_000, $"only {found} ties generated");
+        Assert.IsGreaterThan(10_000, found, $"only {found} ties generated");
         failures.AssertNone(TestContext);
     }
-
     // ------------------------------------------------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------------------------------------------------
@@ -1250,16 +1284,18 @@ public class SepFastFloatTest
         Parallel.For(0, 32, chunk =>
         {
             var local = new Failures { Checked = 10, Accepted = 8 };
-            for (var i = 0; i < 3; i++) local.Add($"failure-{chunk}-{i}");
+            for (var i = 0; i < 3; i++)
+            {
+                local.Add($"failure-{chunk}-{i}");
+            }
             aggregate.Merge(local);
         });
         Assert.AreEqual(320L, aggregate.Checked);
         Assert.AreEqual(256L, aggregate.Accepted);
         var error = Assert.ThrowsExactly<AssertFailedException>(() => aggregate.AssertNone());
-        StringAssert.Contains(error.Message, "96 failure(s)");
+        Assert.Contains("96 failure(s)", error.Message);
         Assert.AreEqual(20, error.Message.Split("failure-", StringSplitOptions.None).Length - 1);
     }
-
     static readonly string[] RoundTripDoubleFormats = ["R", "G17", "E16"];
     static readonly string[] RoundTripSingleFormats = ["R", "G9", "E8"];
 
@@ -1286,9 +1322,8 @@ public class SepFastFloatTest
 
         public void Add(string message)
         {
-            if (Interlocked.Increment(ref count) <= 20) messages.Enqueue(message);
+            if (Interlocked.Increment(ref count) <= 20) { messages.Enqueue(message); }
         }
-
         public void Merge(Failures other)
         {
             Interlocked.Add(ref Checked, other.Checked);
@@ -1296,20 +1331,21 @@ public class SepFastFloatTest
             var previous = Interlocked.Add(ref count, other.count) - other.count;
             foreach (var message in other.messages)
             {
-                if (previous++ >= 20) break;
+                if (previous++ >= 20) { break; }
+
                 messages.Enqueue(message);
             }
         }
-
         public void AssertNone(TestContext? output = null)
         {
             output?.WriteLine($"{Checked:N0} inputs checked, {Accepted:N0} accepted by SepFastFloat ({100.0 * Accepted / Math.Max(1, Checked):F3}%), the rest left to the BCL");
             var count = Volatile.Read(ref this.count);
             if (count != 0)
+            {
                 Assert.Fail($"{count} failure(s); the first ones:{Environment.NewLine}{string.Join(Environment.NewLine, messages)}");
+            }
         }
     }
-
     /// <summary>Runs <paramref name="body"/> <paramref name="iterations"/> times on deterministic per-chunk generators.</summary>
     static void RunParallel(int seed, int iterations, Failures failures, Action<Random, Failures> body)
     {
@@ -1318,11 +1354,13 @@ public class SepFastFloatTest
         {
             var rng = new Random(seed * 1000 + chunk);
             var count = iterations / Chunks + (chunk < iterations % Chunks ? 1 : 0);
-            for (var i = 0; i < count; i++) body(rng, local);
+            for (var i = 0; i < count; i++)
+            {
+                body(rng, local);
+            }
             return local;
         }, failures.Merge);
     }
-
     static string Show(ReadOnlySpan<byte> s) =>
         s.Length <= 160 ? Encoding.UTF8.GetString(s)
         : $"{Encoding.UTF8.GetString(s.Slice(0, 80))}...{Encoding.UTF8.GetString(s.Slice(s.Length - 60))} ({s.Length} bytes)";
@@ -1341,35 +1379,49 @@ public class SepFastFloatTest
         var utf16 = buffer.Slice(0, Encoding.UTF8.GetChars(s, buffer));
         var ok16 = SepFastFloat.TryParseDouble(utf16, out var actual16);
         if (ok16 != ok || BitConverter.DoubleToInt64Bits(actual16) != BitConverter.DoubleToInt64Bits(actual))
+        {
             failures.Add($"double \"{Show(s)}\": UTF-8 and UTF-16 results differ");
+        }
         if (SepFastFloat.TryParseDouble(Padded(utf16), out var padded16) != ok16 || BitConverter.DoubleToInt64Bits(padded16) != BitConverter.DoubleToInt64Bits(actual16))
+        {
             failures.Add($"double \"{Show(s)}\": UTF-16 result differs when surrounded by digits");
+        }
         if (ok16 && (!double.TryParse(utf16, Styles, Invariant, out var bcl16) || BitConverter.DoubleToInt64Bits(actual16) != BitConverter.DoubleToInt64Bits(bcl16)))
+        {
             failures.Add($"double \"{Show(s)}\": UTF-16 result differs from double.Parse");
+        }
         // The same input surrounded by digits must give the same answer: nothing outside the span may be used.
         if (SepFastFloat.TryParseDouble(Padded(s), out var padded) != ok || BitConverter.DoubleToInt64Bits(padded) != BitConverter.DoubleToInt64Bits(actual))
+        {
             failures.Add($"double \"{Show(s)}\": different result when the input is surrounded by digits");
+        }
         failures.Checked++;
         if (ok)
         {
             failures.Accepted++;
             if (significant < 0 && !special)
+            {
                 failures.Add($"double \"{Show(s)}\": accepted input outside the supported grammar");
+            }
             if (!double.TryParse(s, Styles, Invariant, out var bcl))
+            {
                 failures.Add($"double \"{Show(s)}\": returned {actual:R} but double.Parse rejects the input");
+            }
             else if (BitConverter.DoubleToInt64Bits(actual) != BitConverter.DoubleToInt64Bits(bcl))
+            {
                 failures.Add($"double \"{Show(s)}\": 0x{BitConverter.DoubleToInt64Bits(actual):X16} ({actual:R}) but double.Parse gives 0x{BitConverter.DoubleToInt64Bits(bcl):X16} ({bcl:R})");
+            }
             if (expected is double e && BitConverter.DoubleToInt64Bits(actual) != BitConverter.DoubleToInt64Bits(e))
+            {
                 failures.Add($"double \"{Show(s)}\": {actual:R} but the formatted value was {e:R}");
+            }
         }
         else if ((significant >= 0 && significant <= 19) || special)
         {
             failures.Add($"double \"{Show(s)}\": returned false for a well-formed number with {significant} significant digits");
         }
-
         return ok;
     }
-
     /// <summary>Same as <see cref="CheckDouble"/> for SepFastFloat.TryParseSingle against float.Parse.</summary>
     static bool CheckSingle(ReadOnlySpan<byte> s, Failures failures, float? expected = null)
     {
@@ -1380,34 +1432,48 @@ public class SepFastFloatTest
         var utf16 = buffer.Slice(0, Encoding.UTF8.GetChars(s, buffer));
         var ok16 = SepFastFloat.TryParseSingle(utf16, out var actual16);
         if (ok16 != ok || BitConverter.SingleToInt32Bits(actual16) != BitConverter.SingleToInt32Bits(actual))
+        {
             failures.Add($"float \"{Show(s)}\": UTF-8 and UTF-16 results differ");
+        }
         if (SepFastFloat.TryParseSingle(Padded(utf16), out var padded16) != ok16 || BitConverter.SingleToInt32Bits(padded16) != BitConverter.SingleToInt32Bits(actual16))
+        {
             failures.Add($"float \"{Show(s)}\": UTF-16 result differs when surrounded by digits");
+        }
         if (ok16 && (!float.TryParse(utf16, Styles, Invariant, out var bcl16) || BitConverter.SingleToInt32Bits(actual16) != BitConverter.SingleToInt32Bits(bcl16)))
+        {
             failures.Add($"float \"{Show(s)}\": UTF-16 result differs from float.Parse");
+        }
         if (SepFastFloat.TryParseSingle(Padded(s), out var padded) != ok || BitConverter.SingleToInt32Bits(padded) != BitConverter.SingleToInt32Bits(actual))
+        {
             failures.Add($"float \"{Show(s)}\": different result when the input is surrounded by digits");
+        }
         failures.Checked++;
         if (ok)
         {
             failures.Accepted++;
             if (significant < 0 && !special)
+            {
                 failures.Add($"float \"{Show(s)}\": accepted input outside the supported grammar");
+            }
             if (!float.TryParse(s, Styles, Invariant, out var bcl))
+            {
                 failures.Add($"float \"{Show(s)}\": returned {actual:R} but float.Parse rejects the input");
+            }
             else if (BitConverter.SingleToInt32Bits(actual) != BitConverter.SingleToInt32Bits(bcl))
+            {
                 failures.Add($"float \"{Show(s)}\": 0x{BitConverter.SingleToInt32Bits(actual):X8} ({actual:R}) but float.Parse gives 0x{BitConverter.SingleToInt32Bits(bcl):X8} ({bcl:R})");
+            }
             if (expected is float e && BitConverter.SingleToInt32Bits(actual) != BitConverter.SingleToInt32Bits(e))
+            {
                 failures.Add($"float \"{Show(s)}\": {actual:R} but the formatted value was {e:R}");
+            }
         }
         else if ((significant >= 0 && significant <= 19) || special)
         {
             failures.Add($"float \"{Show(s)}\": returned false for a well-formed number with {significant} significant digits");
         }
-
         return ok;
     }
-
     [ThreadStatic]
     static byte[]? padded;
     [ThreadStatic]
@@ -1417,22 +1483,22 @@ public class SepFastFloatTest
     static ReadOnlySpan<byte> Padded(ReadOnlySpan<byte> s)
     {
         var buffer = padded ??= new byte[1024];
-        if (buffer.Length < s.Length + 32) padded = buffer = new byte[s.Length + 32];
+        if (buffer.Length < s.Length + 32) { padded = buffer = new byte[s.Length + 32]; }
+
         buffer.AsSpan(0, s.Length + 32).Fill((byte)'9');
         s.CopyTo(buffer.AsSpan(16));
 
         return buffer.AsSpan(16, s.Length);
     }
-
     static ReadOnlySpan<char> Padded(ReadOnlySpan<char> s)
     {
         var buffer = paddedChars ??= new char[1024];
-        if (buffer.Length < s.Length + 32) paddedChars = buffer = new char[s.Length + 32];
+        if (buffer.Length < s.Length + 32) { paddedChars = buffer = new char[s.Length + 32]; }
+
         buffer.AsSpan(0, s.Length + 32).Fill('9');
         s.CopyTo(buffer.AsSpan(16));
         return buffer.AsSpan(16, s.Length);
     }
-
     /// <summary>
     /// Independent oracle for the grammar <c>[+-]digits[.digits][(e|E)[+-]digits]</c> with at least one mantissa
     /// digit: returns -1 if <paramref name="s"/> does not match, otherwise the number of mantissa digits from the
@@ -1441,7 +1507,8 @@ public class SepFastFloatTest
     static int SignificantDigits(ReadOnlySpan<byte> s)
     {
         var i = 0;
-        if (i < s.Length && (s[i] == '+' || s[i] == '-')) i++;
+        if (i < s.Length && (s[i] == '+' || s[i] == '-')) { i++; }
+
         int digits = 0, firstNonZero = -1, lastNonZero = -1;
         var point = false;
         for (; i < s.Length; i++)
@@ -1451,44 +1518,40 @@ public class SepFastFloatTest
             {
                 if (c != '0')
                 {
-                    if (firstNonZero < 0) firstNonZero = digits;
+                    if (firstNonZero < 0) { firstNonZero = digits; }
+
                     lastNonZero = digits;
                 }
-
                 digits++;
             }
-            else if (c == '.' && !point)
-            {
-                point = true;
-            }
-            else
-            {
-                break;
-            }
+            else if (c == '.' && !point) { point = true; }
+            else { break; }
         }
+        if (digits == 0) { return -1; }
 
-        if (digits == 0) return -1;
         if (i < s.Length)
         {
-            if (s[i] != 'e' && s[i] != 'E') return -1;
-            i++;
-            if (i < s.Length && (s[i] == '+' || s[i] == '-')) i++;
-            var exponentDigits = 0;
-            for (; i < s.Length && s[i] >= '0' && s[i] <= '9'; i++) exponentDigits++;
-            if (exponentDigits == 0 || i != s.Length) return -1;
-        }
+            if (s[i] != 'e' && s[i] != 'E') { return -1; }
 
+            i++;
+            if (i < s.Length && (s[i] == '+' || s[i] == '-')) { i++; }
+
+            var exponentDigits = 0;
+            for (; i < s.Length && s[i] >= '0' && s[i] <= '9'; i++)
+            {
+                exponentDigits++;
+            }
+            if (exponentDigits == 0 || i != s.Length) { return -1; }
+        }
         return firstNonZero < 0 ? 0 : lastNonZero - firstNonZero + 1;
     }
-
     /// <summary>The non-numeric inputs double.Parse accepts with the invariant culture.</summary>
     static bool IsSpecial(ReadOnlySpan<byte> s)
     {
-        if (s.Length != 0 && (s[0] == '+' || s[0] == '-')) s = s.Slice(1);
+        if (s.Length != 0 && (s[0] == '+' || s[0] == '-')) { s = s.Slice(1); }
 
         return System.Text.Ascii.EqualsIgnoreCase(s, "infinity"u8) || System.Text.Ascii.EqualsIgnoreCase(s, "nan"u8);
     }
-
     /// <summary>
     /// A random well-formed number: optional sign, 1..maxDigits digits (sometimes biased towards 0, 9, 4/5 runs to
     /// sit near rounding boundaries), an optional decimal point anywhere, an optional exponent (sometimes huge or
@@ -1498,15 +1561,16 @@ public class SepFastFloatTest
     {
         var n = 0;
         var r = rng.Next(8);
-        if (r == 0) buffer[n++] = (byte)'-';
-        else if (r == 1) buffer[n++] = (byte)'+';
+        if (r == 0) { buffer[n++] = (byte)'-'; }
+        else if (r == 1) { buffer[n++] = (byte)'+'; }
 
         var digits = rng.Next(1, maxDigits + 1);
         var point = rng.Next(-1, digits + 1); // -1: no decimal point
         var mode = rng.Next(6);
         for (var k = 0; k < digits; k++)
         {
-            if (k == point) buffer[n++] = (byte)'.';
+            if (k == point) { buffer[n++] = (byte)'.'; }
+
             var d = mode switch
             {
                 0 => rng.Next(4) == 0 ? rng.Next(10) : 0,       // mostly zeros
@@ -1517,16 +1581,17 @@ public class SepFastFloatTest
             };
             buffer[n++] = (byte)('0' + d);
         }
+        if (point == digits) { buffer[n++] = (byte)'.'; }
 
-        if (point == digits) buffer[n++] = (byte)'.';
-        if (point >= 0 && digits == 0) buffer[n++] = (byte)'0';
+        if (point >= 0 && digits == 0) { buffer[n++] = (byte)'0'; }
 
         if (rng.Next(4) != 0)
         {
             buffer[n++] = rng.Next(2) == 0 ? (byte)'e' : (byte)'E';
             r = rng.Next(3);
-            if (r == 0) buffer[n++] = (byte)'-';
-            else if (r == 1) buffer[n++] = (byte)'+';
+            if (r == 0) { buffer[n++] = (byte)'-'; }
+            else if (r == 1) { buffer[n++] = (byte)'+'; }
+
             var exponent = rng.Next(40) switch
             {
                 0 => rng.NextInt64(0, long.MaxValue),
@@ -1534,14 +1599,15 @@ public class SepFastFloatTest
                 _ => rng.Next(0, maxExponent + 1),
             };
             var zeros = rng.Next(8) == 0 ? rng.Next(1, 20) : 0;
-            for (var k = 0; k < zeros; k++) buffer[n++] = (byte)'0';
+            for (var k = 0; k < zeros; k++)
+            {
+                buffer[n++] = (byte)'0';
+            }
             Assert.IsTrue(exponent.TryFormat(buffer.Slice(n), out var written, default, Invariant));
             n += written;
         }
-
         return n;
     }
-
     static ReadOnlySpan<byte> MutationCharacters => " ,.eE+-x\0_9015\t'"u8;
 
     /// <summary>Inserts, replaces or deletes one random character.</summary>
@@ -1557,18 +1623,19 @@ public class SepFastFloatTest
 
                 return n + 1;
             case 1: // replace
-                if (at == n) return n;
+                if (at == n) { return n; }
+
                 buffer[at] = c;
 
                 return n;
             default: // delete
-                if (at == n) return n;
+                if (at == n) { return n; }
+
                 buffer.Slice(at + 1, n - at - 1).CopyTo(buffer.Slice(at));
 
                 return n - 1;
         }
     }
-
     static double TypicalDouble(Random rng)
     {
         var d = rng.Next(5) switch
@@ -1582,7 +1649,6 @@ public class SepFastFloatTest
 
         return rng.Next(3) == 0 ? -d : d;
     }
-
     /// <summary>The exact decimal expansion of m * 2^e2 as digits * 10^exp10.</summary>
     static (string Digits, int Exp10) ExactDecimal(BigInteger m, int e2) =>
         e2 >= 0
@@ -1592,11 +1658,12 @@ public class SepFastFloatTest
     static (string Digits, int Exp10) StripTrailingZeros(string digits, int exp10)
     {
         var end = digits.Length;
-        while (end > 1 && digits[end - 1] == '0') end--;
-
+        while (end > 1 && digits[end - 1] == '0')
+        {
+            end--;
+        }
         return (digits.Substring(0, end), exp10 + digits.Length - end);
     }
-
     /// <summary>Formats digits * 10^exp10 as "digitsEexp" (style 0), scientific (1) or plain decimal (2).</summary>
     static string FormatDecimal(string digits, int exp10, int style)
     {
@@ -1608,13 +1675,15 @@ public class SepFastFloatTest
             case 1:
                 return len == 1 ? $"{digits}E{exp10}" : $"{digits[0]}.{digits.AsSpan(1)}E{exp10 + len - 1:+0;-0}";
             default:
-                if (exp10 >= 0) return digits + new string('0', exp10);
-                if (-exp10 < len) return $"{digits.AsSpan(0, len + exp10)}.{digits.AsSpan(len + exp10)}";
+                if (exp10 >= 0) { return digits + new string('0', exp10); }
 
+                if (-exp10 < len)
+                {
+                    return $"{digits.AsSpan(0, len + exp10)}.{digits.AsSpan(len + exp10)}";
+                }
                 return $"0.{new string('0', -exp10 - len)}{digits}";
         }
     }
-
     /// <summary>
     /// Checks decimal strings at, just below and just above the midpoint between <paramref name="lo"/> and the next
     /// double up, exact and truncated to various lengths (and rounded up by one unit in the last digit).
@@ -1637,7 +1706,6 @@ public class SepFastFloatTest
             CheckDouble(buffer.Slice(0, written + 1), failures);
         }
     }
-
     static void CheckSingleHalfway(float lo, Random rng, Failures failures)
     {
         Span<byte> buffer = stackalloc byte[512];
@@ -1655,7 +1723,6 @@ public class SepFastFloatTest
             CheckSingle(buffer.Slice(0, written + 1), failures);
         }
     }
-
     static IEnumerable<string> MidpointStrings(BigInteger odd, int e2, Random rng)
     {
         var exact = ExactDecimal(odd, e2);
@@ -1667,7 +1734,8 @@ public class SepFastFloatTest
         yield return FormatDecimal(below.ToString(CultureInfo.InvariantCulture), exp10 - 5, rng.Next(3));
         foreach (var n in MidpointDigitLengths)
         {
-            if (n >= len) break;
+            if (n >= len) { break; }
+
             var prefix = digits.Substring(0, n);
             yield return FormatDecimal(prefix, exp10 + len - n, rng.Next(3));
             var up = (BigInteger.Parse(prefix, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture);
@@ -1676,7 +1744,6 @@ public class SepFastFloatTest
     }
     static readonly int[] MidpointDigitLengths = [15, 16, 17, 18, 19, 20, 21, 25, 30];
 }
-
 public sealed class SepFastFloatTheoryData<T> : List<object[]>
     where T : notnull
 {

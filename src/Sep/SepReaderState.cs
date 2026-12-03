@@ -11,7 +11,7 @@ using static nietras.SeparatedValues.SepReader;
 
 namespace nietras.SeparatedValues;
 
-internal readonly record struct SepRowInfo(int LineNumberTo, int ColCount);
+readonly record struct SepRowInfo(int LineNumberTo, int ColCount);
 
 // Cannot be nested due to CS0146: Circular base type dependency
 public class SepReaderState : IDisposable

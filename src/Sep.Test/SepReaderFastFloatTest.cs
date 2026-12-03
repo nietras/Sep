@@ -114,6 +114,28 @@ public class SepReaderFastFloatTest
     }
 
     [TestMethod]
+    public void GroupSeparators_AtEveryPosition_MatchBcl()
+    {
+        foreach (var (group, point) in new[] { (",", "."), (".", ","), ("__", "."), ("e", "."), ("1", "."), ("\u00A0", ","), ("\u202F", ",") })
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.NumberFormat.NumberGroupSeparator = group;
+            culture.NumberFormat.NumberDecimalSeparator = point;
+            culture = CultureInfo.ReadOnly(culture);
+            foreach (var template in new[] { "1234.56789e-2", "-9007199254740993.00000000000000001", " 1234.5 " })
+            {
+                var number = template.Replace(".", point, StringComparison.Ordinal);
+                for (var position = 0; position <= number.Length; position++)
+                {
+                    var text = number.Insert(position, group);
+                    AssertReaderMatchesBcl(text, culture, disableFastFloat: false);
+                    AssertReaderMatchesBcl(text, culture, disableFastFloat: true, '\0');
+                }
+            }
+        }
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void GroupedNumbers_ColumnSelections(bool disableFastFloat)

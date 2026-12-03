@@ -239,6 +239,57 @@ public class FastFloatTests
 	}
 
 	[TestMethod]
+	public void DigitRuns_AllByteValuesInEveryLane()
+	{
+		Span<byte> bytes = stackalloc byte[13];
+		Span<char> chars = stackalloc char[13];
+		for (var position = 0; position < 8; position++)
+		{
+			for (var code = 0; code <= byte.MaxValue; code++)
+			{
+				"0.12345678e-2"u8.CopyTo(bytes);
+				"0.12345678e-2".AsSpan().CopyTo(chars);
+				bytes[2 + position] = (byte)code;
+				chars[2 + position] = (char)code;
+				var valid = code >= '0' && code <= '9';
+				var okDouble8 = FastFloat.TryParseDouble(bytes, out var d8);
+				var okDouble16 = FastFloat.TryParseDouble(chars, out var d16);
+				var okSingle8 = FastFloat.TryParseSingle(bytes, out var f8);
+				var okSingle16 = FastFloat.TryParseSingle(chars, out var f16);
+				if (okDouble8 != valid || okDouble16 != valid || okSingle8 != valid || okSingle16 != valid)
+					Assert.Fail($"Unexpected acceptance for code {code:X2} at digit {position}");
+				if (valid &&
+					(BitConverter.DoubleToInt64Bits(d8) != BitConverter.DoubleToInt64Bits(double.Parse(chars, Invariant)) ||
+					 BitConverter.DoubleToInt64Bits(d16) != BitConverter.DoubleToInt64Bits(d8) ||
+					 BitConverter.SingleToInt32Bits(f8) != BitConverter.SingleToInt32Bits(float.Parse(chars, Invariant)) ||
+					 BitConverter.SingleToInt32Bits(f16) != BitConverter.SingleToInt32Bits(f8)))
+					Assert.Fail($"Unexpected value for code {code:X2} at digit {position}");
+			}
+		}
+	}
+
+	[TestMethod]
+	public void IntegerDigitRuns_Boundaries()
+	{
+		const string digits = "123456789012345678901234";
+		string[] suffixes = ["", ".5", "e-2", ".12345678e+2", "x", "e+"];
+		var failures = new Failures();
+		foreach (var sign in new[] { "", "+", "-" })
+		{
+			for (var length = 0; length <= digits.Length; length++)
+			{
+				foreach (var suffix in suffixes)
+				{
+					var input = Encoding.UTF8.GetBytes(sign + digits.Substring(0, length) + suffix);
+					CheckDouble(input, failures);
+					CheckSingle(input, failures);
+				}
+			}
+		}
+		failures.AssertNone(TestContext);
+	}
+
+	[TestMethod]
 	[DataRow("NaN")]
 	[DataRow("-Infinity")]
 	public void SpecialValues_CanBeDeferredToTheCaller(string s)

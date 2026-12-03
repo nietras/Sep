@@ -87,31 +87,6 @@ public sealed partial class SepReader : SepReaderState
         _colEndsOrColInfos = ArrayPool<int>.Shared.Rent(Math.Max(ColEndsInitialLength, paddingLength * 2));
     }
 
-    static char GetFastFloatDecimalSeparator(CultureInfo? culture)
-    {
-        // A null or mutable provider can change after the reader is created.
-        if (culture is null || culture.GetType() != typeof(CultureInfo) || !culture.IsReadOnly)
-        {
-            return '\0';
-        }
-        var format = culture.NumberFormat;
-        var decimalSeparator = format.NumberDecimalSeparator;
-        var groupSeparator = format.NumberGroupSeparator;
-        if (!format.IsReadOnly || format.PositiveSign != "+" || format.NegativeSign != "-" ||
-            decimalSeparator.Length != 1 || groupSeparator.Length > 1)
-        {
-            return '\0';
-        }
-        var separator = decimalSeparator[0];
-        if (separator == '\0' || char.IsWhiteSpace(separator) || IsFastFloatSyntax(separator) ||
-            (groupSeparator.Length == 1 && (groupSeparator[0] == separator || IsFastFloatSyntax(groupSeparator[0]))))
-        {
-            return '\0';
-        }
-        return separator;
-    }
-    static bool IsFastFloatSyntax(char c) => (uint)(c - '0') <= 9 || c is '+' or '-' or 'e' or 'E';
-
     public bool IsEmpty { get; private set; }
     public SepSpec Spec => new(new(SepParserOptions.GetSeparator(_parserOptionsBytes)), _cultureInfo, _continueOnCapturedContext);
     public bool HasHeader { get => _hasHeader; private set => _hasHeader = value; }
@@ -231,6 +206,31 @@ public sealed partial class SepReader : SepReaderState
             _parserOptionsBytes = new SepParserOptions(sep, _disableQuotesParsing).Bytes;
         }
     }
+
+    static char GetFastFloatDecimalSeparator(CultureInfo? culture)
+    {
+        // A null or mutable provider can change after the reader is created.
+        if (culture is null || culture.GetType() != typeof(CultureInfo) || !culture.IsReadOnly)
+        {
+            return '\0';
+        }
+        var format = culture.NumberFormat;
+        var decimalSeparator = format.NumberDecimalSeparator;
+        var groupSeparator = format.NumberGroupSeparator;
+        if (!format.IsReadOnly || format.PositiveSign != "+" || format.NegativeSign != "-" ||
+            decimalSeparator.Length != 1 || groupSeparator.Length > 1)
+        {
+            return '\0';
+        }
+        var separator = decimalSeparator[0];
+        if (separator == '\0' || char.IsWhiteSpace(separator) || IsFastFloatSyntax(separator) ||
+            (groupSeparator.Length == 1 && (groupSeparator[0] == separator || IsFastFloatSyntax(groupSeparator[0]))))
+        {
+            return '\0';
+        }
+        return separator;
+    }
+    static bool IsFastFloatSyntax(char c) => (uint)(c - '0') <= 9 || c is '+' or '-' or 'e' or 'E';
 
     [ExcludeFromCodeCoverage]
     [Conditional(TraceCondition), Conditional(AssertCondition)]

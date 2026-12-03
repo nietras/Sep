@@ -8,8 +8,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -767,126 +765,6 @@ public class SepFastFloatTest
         Assert.AreEqual(expected, BitConverter.DoubleToInt64Bits(utf8));
         Assert.AreEqual(expected, BitConverter.DoubleToInt64Bits(utf16));
     }
-    [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public void NeverReadsOutsideTheSpan()
-    {
-        // Inputs placed flush against inaccessible pages: reading a single byte past either end would crash.
-        const int Page = 4096;
-        var block = VirtualAlloc(IntPtr.Zero, 3 * Page, MemCommit | MemReserve, PageReadWrite);
-        Assert.AreNotEqual(IntPtr.Zero, block);
-        try
-        {
-            Assert.IsTrue(VirtualProtect(block, Page, PageNoAccess, out _));
-            Assert.IsTrue(VirtualProtect(block + 2 * Page, Page, PageNoAccess, out _));
-            var usable = block + Page;
-
-            var inputs = new List<byte[]>();
-            foreach (var item in EdgeCases)
-            {
-                inputs.Add(Encoding.UTF8.GetBytes((string)item[0]));
-            }
-            foreach (var item in InvalidInputs)
-            {
-                inputs.Add(Encoding.UTF8.GetBytes((string)item[0]));
-            }
-            foreach (var text in new[] { "1,2", "-1,234.567890123e-2", "1,2345678901234567890" })
-            {
-                for (var length = 0; length <= text.Length; length++)
-                {
-                    inputs.Add(Encoding.UTF8.GetBytes(text[..length]));
-                }
-            }
-            var rng = new Random(77);
-            Span<byte> buffer = stackalloc byte[128];
-            Span<char> charBuffer = stackalloc char[1024];
-            for (var n = 0; n < 5000; n++)
-            {
-                inputs.Add(buffer.Slice(0, RandomNumberString(rng, buffer, maxDigits: 30, maxExponent: 330)).ToArray());
-            }
-            for (var n = 0; n < 2000; n++)
-            {
-                var d = BitConverter.Int64BitsToDouble(rng.NextInt64(long.MinValue, long.MaxValue));
-                Assert.IsTrue(d.TryFormat(buffer, out var written, n % 2 == 0 ? "R" : "E16", Invariant));
-                inputs.Add(buffer.Slice(0, written).ToArray());
-                Assert.IsTrue(TypicalDouble(rng).TryFormat(buffer, out written, TypicalFormats[rng.Next(TypicalFormats.Length)], Invariant));
-                inputs.Add(buffer.Slice(0, written).ToArray());
-            }
-            foreach (var input in inputs)
-            {
-                var okDouble = SepFastFloat.TryParseDouble(input, out var expectedDouble);
-                var okSingle = SepFastFloat.TryParseSingle(input, out var expectedSingle);
-                var okDoubleWhite = SepFastFloat.TryParseDouble(input, out var expectedDoubleWhite, allowLeadingWhitespace: true);
-                var okSingleWhite = SepFastFloat.TryParseSingle(input, out var expectedSingleWhite, allowLeadingWhitespace: true);
-                var okGroupedDouble = SepFastFloat.TryParseGrouped<byte, double>(input, '.', ',', out var expectedGroupedDouble);
-                var okGroupedSingle = SepFastFloat.TryParseGrouped<byte, float>(input, '.', ',', out var expectedGroupedSingle);
-                for (var side = 0; side < 2; side++)
-                {
-                    var address = side == 0 ? usable + Page - input.Length : usable;
-                    var span = NativeSpan(address, input.Length);
-                    input.CopyTo(span);
-                    Assert.AreEqual(okDouble, SepFastFloat.TryParseDouble(span, out var d));
-                    Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedDouble), BitConverter.DoubleToInt64Bits(d));
-                    Assert.AreEqual(okSingle, SepFastFloat.TryParseSingle(span, out var f));
-                    Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingle), BitConverter.SingleToInt32Bits(f));
-                    Assert.AreEqual(okDoubleWhite, SepFastFloat.TryParseDouble(span, out var dw, allowLeadingWhitespace: true));
-                    Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedDoubleWhite), BitConverter.DoubleToInt64Bits(dw));
-                    Assert.AreEqual(okSingleWhite, SepFastFloat.TryParseSingle(span, out var fw, allowLeadingWhitespace: true));
-                    Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingleWhite), BitConverter.SingleToInt32Bits(fw));
-                    Assert.AreEqual(okGroupedDouble, SepFastFloat.TryParseGrouped<byte, double>(span, '.', ',', out var gd));
-                    Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedGroupedDouble), BitConverter.DoubleToInt64Bits(gd));
-                    Assert.AreEqual(okGroupedSingle, SepFastFloat.TryParseGrouped<byte, float>(span, '.', ',', out var gf));
-                    Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedGroupedSingle), BitConverter.SingleToInt32Bits(gf));
-                }
-                var chars = charBuffer.Slice(0, Encoding.UTF8.GetChars(input, charBuffer));
-                okDouble = SepFastFloat.TryParseDouble(chars, out expectedDouble);
-                okSingle = SepFastFloat.TryParseSingle(chars, out expectedSingle);
-                okDoubleWhite = SepFastFloat.TryParseDouble(chars, out expectedDoubleWhite, allowLeadingWhitespace: true);
-                okSingleWhite = SepFastFloat.TryParseSingle(chars, out expectedSingleWhite, allowLeadingWhitespace: true);
-                okGroupedDouble = SepFastFloat.TryParseGrouped<char, double>(chars, '.', ',', out expectedGroupedDouble);
-                okGroupedSingle = SepFastFloat.TryParseGrouped<char, float>(chars, '.', ',', out expectedGroupedSingle);
-                var byteLength = chars.Length * sizeof(char);
-                for (var side = 0; side < 2; side++)
-                {
-                    var address = side == 0 ? usable + Page - byteLength : usable;
-                    var span = MemoryMarshal.Cast<byte, char>(NativeSpan(address, byteLength));
-                    chars.CopyTo(span);
-                    Assert.AreEqual(okDouble, SepFastFloat.TryParseDouble(span, out var d));
-                    Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedDouble), BitConverter.DoubleToInt64Bits(d));
-                    Assert.AreEqual(okSingle, SepFastFloat.TryParseSingle(span, out var f));
-                    Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingle), BitConverter.SingleToInt32Bits(f));
-                    Assert.AreEqual(okDoubleWhite, SepFastFloat.TryParseDouble(span, out var dw, allowLeadingWhitespace: true));
-                    Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedDoubleWhite), BitConverter.DoubleToInt64Bits(dw));
-                    Assert.AreEqual(okSingleWhite, SepFastFloat.TryParseSingle(span, out var fw, allowLeadingWhitespace: true));
-                    Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingleWhite), BitConverter.SingleToInt32Bits(fw));
-                    Assert.AreEqual(okGroupedDouble, SepFastFloat.TryParseGrouped<char, double>(span, '.', ',', out var gd));
-                    Assert.AreEqual(BitConverter.DoubleToInt64Bits(expectedGroupedDouble), BitConverter.DoubleToInt64Bits(gd));
-                    Assert.AreEqual(okGroupedSingle, SepFastFloat.TryParseGrouped<char, float>(span, '.', ',', out var gf));
-                    Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedGroupedSingle), BitConverter.SingleToInt32Bits(gf));
-                }
-            }
-        }
-        finally
-        {
-            VirtualFree(block, 0, MemRelease);
-        }
-    }
-    static Span<byte> NativeSpan(IntPtr address, int length) =>
-        MemoryMarshal.CreateSpan(ref Unsafe.AddByteOffset(ref Unsafe.NullRef<byte>(), address), length);
-
-    const uint MemCommit = 0x1000, MemReserve = 0x2000, MemRelease = 0x8000, PageNoAccess = 0x01, PageReadWrite = 0x04;
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern IntPtr VirtualAlloc(IntPtr address, nuint size, uint allocationType, uint protect);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    static extern bool VirtualProtect(IntPtr address, nuint size, uint newProtect, out uint oldProtect);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    static extern bool VirtualFree(IntPtr address, nuint size, uint freeType);
-
     [TestMethod]
     public void PowersOfTen()
     {

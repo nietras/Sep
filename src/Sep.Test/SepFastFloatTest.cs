@@ -132,10 +132,18 @@ public class SepFastFloatTest
             Assert.IsTrue(SepFastFloat.TryParseDouble(text.AsSpan(), out var d16), text);
             Assert.IsTrue(SepFastFloat.TryParseSingle(bytes, out var f8), text);
             Assert.IsTrue(SepFastFloat.TryParseSingle(text.AsSpan(), out var f16), text);
+            Assert.IsTrue(SepFastFloat.TryParseInfinityAlias<byte, double>(bytes, out var aliasD8), text);
+            Assert.IsTrue(SepFastFloat.TryParseInfinityAlias<char, double>(text.AsSpan(), out var aliasD16), text);
+            Assert.IsTrue(SepFastFloat.TryParseInfinityAlias<byte, float>(bytes, out var aliasF8), text);
+            Assert.IsTrue(SepFastFloat.TryParseInfinityAlias<char, float>(text.AsSpan(), out var aliasF16), text);
             Assert.AreEqual(expectedDouble, d8, text);
             Assert.AreEqual(expectedDouble, d16, text);
             Assert.AreEqual(expectedSingle, f8, text);
             Assert.AreEqual(expectedSingle, f16, text);
+            Assert.AreEqual(expectedDouble, aliasD8, text);
+            Assert.AreEqual(expectedDouble, aliasD16, text);
+            Assert.AreEqual(expectedSingle, aliasF8, text);
+            Assert.AreEqual(expectedSingle, aliasF16, text);
         }
     }
     [TestMethod]
@@ -148,7 +156,21 @@ public class SepFastFloatTest
             Assert.IsFalse(SepFastFloat.TryParseDouble(text.AsSpan(), out _), text);
             Assert.IsFalse(SepFastFloat.TryParseSingle(bytes, out _), text);
             Assert.IsFalse(SepFastFloat.TryParseSingle(text.AsSpan(), out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseInfinityAlias<byte, double>(bytes, out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseInfinityAlias<char, double>(text.AsSpan(), out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseInfinityAlias<byte, float>(bytes, out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseInfinityAlias<char, float>(text.AsSpan(), out _), text);
         }
+        foreach (var text in new[] { "Infinity", "-Infinity", "NaN", "-NaN" })
+        {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            Assert.IsFalse(SepFastFloat.TryParseInfinityAlias<byte, double>(bytes, out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseInfinityAlias<char, double>(text.AsSpan(), out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseInfinityAlias<byte, float>(bytes, out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseInfinityAlias<char, float>(text.AsSpan(), out _), text);
+        }
+        Assert.IsFalse(SepFastFloat.TryParseDouble("inf".AsSpan(), out _, allowInfinityAlias: false));
+        Assert.IsFalse(SepFastFloat.TryParseSingle("inf".AsSpan(), out _, allowInfinityAlias: false));
     }
     [TestMethod]
     [DataRow("12,34567890")]

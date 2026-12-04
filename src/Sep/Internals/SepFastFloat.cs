@@ -19,9 +19,10 @@ namespace nietras.SeparatedValues;
 /// (Clinger's fast path followed by the Eisel-Lemire algorithm, see "Number Parsing at a Gigabyte per Second" and
 /// "Fast Number Parsing Without Fallback"). Results are rounded to nearest, ties to even, including -0, subnormals,
 /// overflow to infinity, and underflow to zero.
-/// The ordinary path accepts decimal numbers, Infinity/NaN and optional leading ASCII whitespace. A separate path
-/// accepts group separators between integer digits with at most 19 mantissa digits. Unsupported syntax and ambiguous
-/// longer mantissas return false for the caller to handle.
+/// The ordinary path accepts decimal numbers, .NET's Infinity/NaN spellings, and the inf compatibility alias.
+/// Leading ASCII whitespace is optional when requested. A separate path accepts group separators between integer
+/// digits with at most 19 mantissa digits. Unsupported syntax and ambiguous longer mantissas return false for the caller
+/// to handle.
 /// </summary>
 static partial class SepFastFloat
 {
@@ -75,8 +76,15 @@ static partial class SepFastFloat
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseInfinityAlias<TChar, T>(ReadOnlySpan<TChar> s, out T value)
         where TChar : unmanaged
-        where T : struct =>
-        TryParseSpecial(s, out value, allowSpecial: false, allowInfinityAlias: true);
+        where T : struct
+    {
+        if (s.IsEmpty)
+        {
+            value = default;
+            return false;
+        }
+        return TryParseSpecial(s, out value, allowSpecial: false, allowInfinityAlias: true);
+    }
 
     /// <summary>
     /// The hot path, specialized for byte/char input and double/float output. Parses
@@ -476,8 +484,8 @@ static partial class SepFastFloat
         return Finish(bits, negative, out value);
     }
     /// <summary>
-    /// The non-numeric values double.Parse and float.Parse accept with the invariant culture, case-insensitively and
-    /// with an optional sign: Infinity and NaN (but not "inf").
+    /// The non-numeric values accepted by this parser, case-insensitively and with an optional sign.
+    /// Infinity and NaN use .NET spelling; inf is an optional compatibility alias.
     /// </summary>
     static bool TryParseSpecial<TChar, T>(ReadOnlySpan<TChar> s, out T value,
         bool allowSpecial, bool allowInfinityAlias)

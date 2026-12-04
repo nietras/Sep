@@ -27,7 +27,7 @@ public class SepReaderState : IDisposable
     internal bool _hasHeader;
     internal char _fastFloatDecimalSeparatorOrZero;
     internal char _fastFloatGroupSeparatorOrZero;
-    internal bool _fastFloatEnabled;
+    internal char _fastFloatInfinityAliasGroupSeparatorOrZero;
     internal CultureInfo? _cultureInfo;
 
     internal char[] _chars = Array.Empty<char>();
@@ -109,7 +109,7 @@ public class SepReaderState : IDisposable
         _header = other._header;
         _fastFloatDecimalSeparatorOrZero = other._fastFloatDecimalSeparatorOrZero;
         _fastFloatGroupSeparatorOrZero = other._fastFloatGroupSeparatorOrZero;
-        _fastFloatEnabled = other._fastFloatEnabled;
+        _fastFloatInfinityAliasGroupSeparatorOrZero = other._fastFloatInfinityAliasGroupSeparatorOrZero;
         _cultureInfo = other._cultureInfo;
 
         _colEndsOrColInfos = ArrayPool<int>.Shared.Rent(other._colEndsOrColInfos.Length);
@@ -536,8 +536,8 @@ public class SepReaderState : IDisposable
         {
             var span = GetColSpan(index);
             if ((typeof(T) == typeof(float) || typeof(T) == typeof(double)) &&
-                TryParseFastFloat(span, _fastFloatDecimalSeparatorOrZero,
-                    _fastFloatEnabled, out T value))
+                (TryParseFastFloat(span, _fastFloatDecimalSeparatorOrZero, out T value) ||
+                 TryParseFastFloatInfinityAlias(span, _fastFloatInfinityAliasGroupSeparatorOrZero, out value)))
             {
                 return value;
             }
@@ -567,8 +567,8 @@ public class SepReaderState : IDisposable
         {
             var span = GetColSpan(index);
             if ((typeof(T) == typeof(float) || typeof(T) == typeof(double)) &&
-                TryParseFastFloat(span, _fastFloatDecimalSeparatorOrZero,
-                    _fastFloatEnabled, out value))
+                (TryParseFastFloat(span, _fastFloatDecimalSeparatorOrZero, out value) ||
+                 TryParseFastFloatInfinityAlias(span, _fastFloatInfinityAliasGroupSeparatorOrZero, out value)))
             {
                 return true;
             }
@@ -583,26 +583,34 @@ public class SepReaderState : IDisposable
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static bool TryParseFastFloat<T>(ReadOnlySpan<char> span, char decimalSeparator,
-        bool fastFloatEnabled, out T value)
+        out T value)
     {
         if (decimalSeparator != '\0')
         {
             if (typeof(T) == typeof(float) &&
                 SepFastFloat.TryParseSingle(span, out var f, decimalSeparator,
-                    allowSpecial: false, allowLeadingWhitespace: true, allowInfinityAlias: fastFloatEnabled))
+                    allowSpecial: false, allowLeadingWhitespace: true, allowInfinityAlias: false))
             {
                 value = Unsafe.As<float, T>(ref f);
                 return true;
             }
             if (typeof(T) == typeof(double) &&
                 SepFastFloat.TryParseDouble(span, out var d, decimalSeparator,
-                    allowSpecial: false, allowLeadingWhitespace: true, allowInfinityAlias: fastFloatEnabled))
+                    allowSpecial: false, allowLeadingWhitespace: true, allowInfinityAlias: false))
             {
                 value = Unsafe.As<double, T>(ref d);
                 return true;
             }
         }
-        if (decimalSeparator == '\0' && fastFloatEnabled)
+        value = default!;
+        return false;
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static bool TryParseFastFloatInfinityAlias<T>(ReadOnlySpan<char> span,
+        char infinityAliasGroupSeparator, out T value)
+    {
+        if ((uint)(span.Length - 3) <= 1 &&
+            infinityAliasGroupSeparator != '\0' && !span.Contains(infinityAliasGroupSeparator))
         {
             if (typeof(T) == typeof(float) &&
                 SepFastFloat.TryParseInfinityAlias<char, float>(span, out var f))

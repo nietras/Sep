@@ -64,6 +64,26 @@ public class SepReaderFastFloatTest
         AssertReaderMatchesBcl(text, CultureInfo.InvariantCulture, disableFastFloat: true, '\0');
     }
     [TestMethod]
+    [DataRow("i")]
+    [DataRow("n")]
+    [DataRow("f")]
+    public void SepReaderFastFloatTest_AbbreviatedInfinity_GroupSeparatorFallback(string groupSeparator)
+    {
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.NumberFormat.NumberGroupSeparator = groupSeparator;
+        culture = CultureInfo.ReadOnly(culture);
+        AssertReaderMatchesBcl("inf", culture, disableFastFloat: false, '.');
+        AssertReaderMatchesBcl("inf", culture, disableFastFloat: true, '\0');
+    }
+    [TestMethod]
+    public void SepReaderFastFloatTest_EmptyField_InfAliasFallback()
+    {
+        AssertReaderMatchesBcl("", null, disableFastFloat: false, '\0');
+        AssertReaderMatchesBcl("", CultureInfo.InvariantCulture, disableFastFloat: false, '.');
+        AssertReaderMatchesBcl("", (CultureInfo)CultureInfo.InvariantCulture.Clone(),
+            disableFastFloat: false, '\0');
+    }
+    [TestMethod]
     [DataRow("de-DE", "123,456789")]
     [DataRow("de-DE", "1.234.567,89")]
     [DataRow("de-DE", " 1,5 ")]

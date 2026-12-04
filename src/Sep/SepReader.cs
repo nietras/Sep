@@ -55,7 +55,9 @@ public sealed partial class SepReader : SepReaderState
         _continueOnCapturedContext = options.AsyncContinueOnCapturedContext;
         _arrayPool = new();
 
-        _fastFloatEnabled = !options.DisableFastFloat;
+        _fastFloatInfinityAliasGroupSeparatorOrZero = options.DisableFastFloat
+            ? '\0'
+            : GetFastFloatInfinityAliasGroupSeparator(_cultureInfo);
         _fastFloatDecimalSeparatorOrZero = options.DisableFastFloat
             ? '\0'
             : GetFastFloatDecimalSeparator(_cultureInfo);
@@ -230,6 +232,20 @@ public sealed partial class SepReader : SepReaderState
             return '\0';
         }
         return separator;
+    }
+    static char GetFastFloatInfinityAliasGroupSeparator(CultureInfo? culture)
+    {
+        var format = culture?.NumberFormat ?? CultureInfo.InvariantCulture.NumberFormat;
+        var decimalSeparator = format.NumberDecimalSeparator;
+        var groupSeparator = format.NumberGroupSeparator;
+        if (decimalSeparator.Length != 1 || decimalSeparator[0] == '\0' ||
+            groupSeparator.Length != 1 || groupSeparator[0] == '\0')
+        {
+            return '\0';
+        }
+
+        // The former Sep/csFastFloat caller skipped fast parsing when the token contained the group separator.
+        return groupSeparator[0];
     }
     static bool IsFastFloatSyntax(char c) => (uint)(c - '0') <= 9 || c is '+' or '-' or 'e' or 'E';
 

@@ -385,17 +385,9 @@ public SepTrim Trim { get; init; } = SepTrim.None;
 public bool AsyncContinueOnCapturedContext { get; init; } = false;
 ```
 
-For `float` and `double`, Sep uses its fast parser for compatible read-only
-cultures and complete ungrouped numbers, including leading ASCII whitespace.
-Group separators remain supported according to the selected culture; grouped
-numbers are parsed by .NET. Values using mutable or current cultures, trailing
-whitespace, or special symbols also fall back to .NET. If a group separator is
-also the CSV separator, quote the field and enable [Unescape](#unescaping) to
-parse the complete value. For example, invariant `inf` is no longer accepted.
-Invalid values passed to `Parse<T>` throw .NET's `FormatException`; `TryParse<T>`
-returns `false` or `null`.
-csFastFloat is linked above as the previous parser dependency, not as a source
-of code in Sep.
+For `float` and `double`, Sep uses a built-in fast parser for supported inputs
+and otherwise falls back to .NET parsing. If a group separator is also the CSV
+separator, quote the field and enable [Unescape](#unescaping).
 
 #### Unescaping
 While great care has been taken to ensure Sep unescaping of quotes is both

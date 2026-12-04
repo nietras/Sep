@@ -16,9 +16,11 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace nietras.SeparatedValues.Test;
 
 /// <summary>
-/// SepFastFloat must be correctly rounded, generally matching double.Parse / float.Parse (invariant culture), must return
-/// true for every well-formed number with at most 19 significant digits, and must return false for anything outside its
-/// grammar <c>[+-]digits[.digits][(e|E)[+-]digits]</c> (plus Infinity/NaN and the inf alias).
+/// SepFastFloat must be correctly rounded, generally matching double.Parse /
+/// float.Parse (invariant culture), must return true for every well-formed
+/// number with at most 19 significant digits, and must return false for
+/// anything outside its grammar <c>[+-]digits[.digits][(e|E)[+-]digits]</c>
+/// (plus Infinity/NaN and the inf alias).
 /// </summary>
 [TestClass]
 public class SepFastFloatTest
@@ -27,10 +29,6 @@ public class SepFastFloatTest
     static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     public TestContext TestContext { get; set; } = null!;
-
-    // ------------------------------------------------------------------------------------------------------------
-    // Hand-written edge cases
-    // ------------------------------------------------------------------------------------------------------------
 
     public static IReadOnlyList<string> EdgeCases { get; } =
     [
@@ -97,7 +95,8 @@ public class SepFastFloatTest
     [DynamicData(nameof(EdgeCases))]
     public void SepFastFloatTest_Double_EdgeCases_MatchDoubleParse(string s)
     {
-        // CheckDouble also requires acceptance of every input with at most 19 significant digits (and Infinity/NaN).
+        // CheckDouble also requires acceptance of every input with at most 19
+        // significant digits (and Infinity/NaN).
         var failures = new Failures();
         CheckDouble(Encoding.UTF8.GetBytes(s), failures);
         failures.AssertNone(TestContext);
@@ -811,7 +810,8 @@ public class SepFastFloatTest
     [DataRow(1200)]
     public void SepFastFloatTest_LongMantissas_RoundCorrectlyBeyondDotNet8DigitLimit(int zeroCount)
     {
-        // .NET 8's double.Parse returns zero for these values; csFastFloat and later runtimes return 1e-300.
+        // .NET 8's double.Parse returns zero for these values; csFastFloat and
+        // later runtimes return 1e-300.
         var s = "1" + new string('0', zeroCount) + "e-" + (zeroCount + 300);
         var expected = BitConverter.DoubleToInt64Bits(1e-300);
         Assert.IsTrue(SepFastFloat.TryParseDouble(Encoding.UTF8.GetBytes(s), out var utf8));
@@ -839,9 +839,6 @@ public class SepFastFloatTest
         }
         failures.AssertNone(TestContext);
     }
-    // ------------------------------------------------------------------------------------------------------------
-    // Randomized tests (fixed seeds)
-    // ------------------------------------------------------------------------------------------------------------
 
     [TestMethod]
     [DataRow(1)]
@@ -850,8 +847,9 @@ public class SepFastFloatTest
     [DataRow(4)]
     public void SepFastFloatTest_Double_RandomBitPatterns_FormattedRoundTrip(int seed)
     {
-        // 4 seeds x 500,000 random doubles, each formatted with R, G17, E16 and (for moderate magnitudes) one of the
-        // fixed formats: about 7 million parses.
+        // 4 seeds x 500,000 random doubles, each formatted with R, G17, E16 and
+        // (for moderate magnitudes) one of the fixed formats: about 7 million
+        // parses.
         var failures = new Failures();
         RunParallel(seed, 500_000, failures, (rng, f) =>
         {
@@ -877,7 +875,8 @@ public class SepFastFloatTest
     [DataRow(12)]
     public void SepFastFloatTest_Double_RandomTypicalValues(int seed)
     {
-        // Values as they appear in CSV files: modest magnitudes, a few decimals, assorted formats.
+        // Values as they appear in CSV files: modest magnitudes, a few
+        // decimals, assorted formats.
         var failures = new Failures();
         RunParallel(seed, 250_000, failures, (rng, f) =>
         {
@@ -911,7 +910,8 @@ public class SepFastFloatTest
     [DataRow(31)]
     public void SepFastFloatTest_Double_RandomMutations(int seed)
     {
-        // Valid numbers with one character inserted, replaced or deleted: the syntax oracle decides what is valid.
+        // Valid numbers with one character inserted, replaced or deleted: the
+        // syntax oracle decides what is valid.
         var failures = new Failures();
         RunParallel(seed, 300_000, failures, (rng, f) =>
         {
@@ -975,7 +975,8 @@ public class SepFastFloatTest
     [TestMethod]
     public void SepFastFloatTest_Double_ExactTiesRoundToEven()
     {
-        // Ties w * 10^q with w < 10^19 exist only for small |q|; build them from (2m + 1) * 2^(e - 1).
+        // Ties w * 10^q with w < 10^19 exist only for small |q|; build them
+        // from (2m + 1) * 2^(e - 1).
         var failures = new Failures();
         var rng = new Random(51);
         var found = 0;
@@ -986,7 +987,8 @@ public class SepFastFloatTest
             var e = rng.Next(-80, 80);
             if (rng.Next(2) == 0)
             {
-                // Make 2m + 1 divisible by 5^j so that the tie has trailing decimal zeros (q > 0).
+                // Make 2m + 1 divisible by 5^j so that the tie has trailing
+                // decimal zeros (q > 0).
                 var j = rng.Next(1, 24);
                 var five = BigInteger.Pow(5, j);
                 var odd = (BigInteger)(2 * m + 1);
@@ -1031,7 +1033,8 @@ public class SepFastFloatTest
                 Assert.IsTrue(x.TryFormat(buffer, out var n, format, Invariant));
                 CheckSingle(buffer.Slice(0, n), f, expected: RoundTrips(format) ? x : null);
             }
-            // Also the double formatting of the float, and of random doubles: forces real rounding to float.
+            // Also the double formatting of the float, and of random doubles:
+            // forces real rounding to float.
             Assert.IsTrue(((double)x).TryFormat(buffer, out var m, "R", Invariant));
             CheckSingle(buffer.Slice(0, m), f, expected: x);
             var d = BitConverter.Int64BitsToDouble(rng.NextInt64(0x3600000000000000, 0x4800000000000000));
@@ -1049,7 +1052,8 @@ public class SepFastFloatTest
     [TestMethod]
     public void SepFastFloatTest_Single_StridedSweepOfAllBitPatterns()
     {
-        // Every 997th float bit pattern (about 4.3 million values) formatted shortest and with 9 digits.
+        // Every 997th float bit pattern (about 4.3 million values) formatted
+        // shortest and with 9 digits.
         var failures = new Failures();
         const long Stride = 997;
         const int Chunks = 64;
@@ -1188,9 +1192,6 @@ public class SepFastFloatTest
         Assert.IsGreaterThan(10_000, found, $"only {found} ties generated");
         failures.AssertNone(TestContext);
     }
-    // ------------------------------------------------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------------------------------------------------
 
     [TestMethod]
     public void SepFastFloatTest_FailureStatistics_MergeCountsAndBoundMessages()
@@ -1211,6 +1212,7 @@ public class SepFastFloatTest
         Assert.Contains("96 failure(s)", error.Message);
         Assert.AreEqual(20, error.Message.Split("failure-", StringSplitOptions.None).Length - 1);
     }
+
     static readonly string[] RoundTripDoubleFormats = ["R", "G17", "E16"];
     static readonly string[] RoundTripSingleFormats = ["R", "G9", "E8"];
 
@@ -1230,44 +1232,44 @@ public class SepFastFloatTest
     /// <summary>Worker-local statistics and bounded failures, merged after parallel checks.</summary>
     sealed class Failures
     {
-        readonly ConcurrentQueue<string> messages = new();
-        int count;
+        readonly ConcurrentQueue<string> _messages = new();
+        int _count;
         public long Checked;
         public long Accepted;
 
         public void Add(string message)
         {
-            if (Interlocked.Increment(ref count) <= 20) { messages.Enqueue(message); }
+            if (Interlocked.Increment(ref _count) <= 20) { _messages.Enqueue(message); }
         }
         public void Merge(Failures other)
         {
             Interlocked.Add(ref Checked, other.Checked);
             Interlocked.Add(ref Accepted, other.Accepted);
-            var previous = Interlocked.Add(ref count, other.count) - other.count;
-            foreach (var message in other.messages)
+            var previous = Interlocked.Add(ref _count, other._count) - other._count;
+            foreach (var message in other._messages)
             {
                 if (previous++ >= 20) { break; }
-                messages.Enqueue(message);
+                _messages.Enqueue(message);
             }
         }
         public void AssertNone(TestContext? output = null)
         {
             output?.WriteLine($"{Checked:N0} inputs checked, {Accepted:N0} accepted by SepFastFloat ({100.0 * Accepted / Math.Max(1, Checked):F3}%), the rest left to the BCL");
-            var count = Volatile.Read(ref this.count);
+            var count = Volatile.Read(ref _count);
             if (count != 0)
             {
-                Assert.Fail($"{count} failure(s); the first ones:{Environment.NewLine}{string.Join(Environment.NewLine, messages)}");
+                Assert.Fail($"{count} failure(s); the first ones:{Environment.NewLine}{string.Join(Environment.NewLine, _messages)}");
             }
         }
     }
-    /// <summary>Runs <paramref name="body"/> <paramref name="iterations"/> times on deterministic per-chunk generators.</summary>
+
     static void RunParallel(int seed, int iterations, Failures failures, Action<Random, Failures> body)
     {
-        const int Chunks = 32;
-        Parallel.For(0, Chunks, static () => new Failures(), (chunk, _, local) =>
+        const int chunks = 32;
+        Parallel.For(0, chunks, static () => new Failures(), (chunk, _, local) =>
         {
             var rng = new Random(seed * 1000 + chunk);
-            var count = iterations / Chunks + (chunk < iterations % Chunks ? 1 : 0);
+            var count = iterations / chunks + (chunk < iterations % chunks ? 1 : 0);
             for (var i = 0; i < count; i++)
             {
                 body(rng, local);
@@ -1275,14 +1277,17 @@ public class SepFastFloatTest
             return local;
         }, failures.Merge);
     }
+
     static string Show(ReadOnlySpan<byte> s) =>
         s.Length <= 160 ? Encoding.UTF8.GetString(s)
         : $"{Encoding.UTF8.GetString(s.Slice(0, 80))}...{Encoding.UTF8.GetString(s.Slice(s.Length - 60))} ({s.Length} bytes)";
 
     /// <summary>
-    /// Checks SepFastFloat.TryParseDouble on <paramref name="s"/>: when it returns true the bits must equal double.Parse
-    /// (and <paramref name="expected"/> if given); it must accept every well-formed input with at most 19 significant
-    /// digits and reject everything outside its grammar. Returns whether it accepted the input.
+    /// Checks SepFastFloat.TryParseDouble on <paramref name="s"/>: when it
+    /// returns true the bits must equal double.Parse (and <paramref
+    /// name="expected"/> if given); it must accept every well-formed input with
+    /// at most 19 significant digits and reject everything outside its grammar.
+    /// Returns whether it accepted the input.
     /// </summary>
     static bool CheckDouble(ReadOnlySpan<byte> s, Failures failures, double? expected = null)
     {
@@ -1336,7 +1341,9 @@ public class SepFastFloatTest
         }
         return ok;
     }
-    /// <summary>Same as <see cref="CheckDouble"/> for SepFastFloat.TryParseSingle against float.Parse.</summary>
+
+    /// <summary>Same as <see cref="CheckDouble"/> for
+    /// SepFastFloat.TryParseSingle against float.Parse.</summary>
     static bool CheckSingle(ReadOnlySpan<byte> s, Failures failures, float? expected = null)
     {
         var significant = SignificantDigits(s);
@@ -1388,6 +1395,7 @@ public class SepFastFloatTest
         }
         return ok;
     }
+
     [ThreadStatic]
     static byte[]? padded;
     [ThreadStatic]
@@ -1412,9 +1420,11 @@ public class SepFastFloatTest
         return buffer.AsSpan(16, s.Length);
     }
     /// <summary>
-    /// Independent oracle for the grammar <c>[+-]digits[.digits][(e|E)[+-]digits]</c> with at least one mantissa
-    /// digit: returns -1 if <paramref name="s"/> does not match, otherwise the number of mantissa digits from the
-    /// first to the last non-zero one (0 for zero).
+    /// Independent oracle for the grammar
+    /// <c>[+-]digits[.digits][(e|E)[+-]digits]</c> with at least one mantissa
+    /// digit: returns -1 if <paramref name="s"/> does not match, otherwise the
+    /// number of mantissa digits from the first to the last non-zero one (0 for
+    /// zero).
     /// </summary>
     static int SignificantDigits(ReadOnlySpan<byte> s)
     {
@@ -1461,9 +1471,10 @@ public class SepFastFloatTest
             System.Text.Ascii.EqualsIgnoreCase(s, "nan"u8);
     }
     /// <summary>
-    /// A random well-formed number: optional sign, 1..maxDigits digits (sometimes biased towards 0, 9, 4/5 runs to
-    /// sit near rounding boundaries), an optional decimal point anywhere, an optional exponent (sometimes huge or
-    /// zero padded).
+    /// A random well-formed number: optional sign, 1..maxDigits digits
+    /// (sometimes biased towards 0, 9, 4/5 runs to sit near rounding
+    /// boundaries), an optional decimal point anywhere, an optional exponent
+    /// (sometimes huge or zero padded).
     /// </summary>
     static int RandomNumberString(Random rng, Span<byte> buffer, int maxDigits, int maxExponent)
     {
@@ -1565,7 +1576,8 @@ public class SepFastFloatTest
         }
         return (digits.Substring(0, end), exp10 + digits.Length - end);
     }
-    /// <summary>Formats digits * 10^exp10 as "digitsEexp" (style 0), scientific (1) or plain decimal (2).</summary>
+    /// <summary>Formats digits * 10^exp10 as "digitsEexp" (style 0), scientific
+    /// (1) or plain decimal (2).</summary>
     static string FormatDecimal(string digits, int exp10, int style)
     {
         var len = digits.Length;
@@ -1585,8 +1597,10 @@ public class SepFastFloatTest
         }
     }
     /// <summary>
-    /// Checks decimal strings at, just below and just above the midpoint between <paramref name="lo"/> and the next
-    /// double up, exact and truncated to various lengths (and rounded up by one unit in the last digit).
+    /// Checks decimal strings at, just below and just above the midpoint
+    /// between <paramref name="lo"/> and the next double up, exact and
+    /// truncated to various lengths (and rounded up by one unit in the last
+    /// digit).
     /// </summary>
     static void CheckDoubleHalfway(double lo, Random rng, Failures failures)
     {

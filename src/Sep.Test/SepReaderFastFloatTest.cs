@@ -210,12 +210,12 @@ public class SepReaderFastFloatTest
         Assert.IsTrue(reader.MoveNext());
         var row = reader.Current;
         var range = row[0..2];
-        Assert.AreSequenceEqual(new[] { 1234.5, -12345.25 }, range.ParseToArray<double>());
-        Assert.AreSequenceEqual(new[] { 1234.5f, -12345.25f }, range.Parse<float>().ToArray());
-        Assert.AreSequenceEqual(new double?[] { 1234.5, -12345.25, null }, row[0..3].TryParse<double>().ToArray());
-        var indices = row[new[] { 1, 0 }];
-        Assert.AreSequenceEqual(new[] { -12345.25, 1234.5 }, indices.ParseToArray<double>());
-        Assert.AreSequenceEqual(new float?[] { -12345.25f, 1234.5f }, indices.TryParse<float>().ToArray());
+        Assert.AreSequenceEqual([1234.5, -12345.25], range.ParseToArray<double>());
+        Assert.AreSequenceEqual([1234.5f, -12345.25f], range.Parse<float>().ToArray());
+        Assert.AreSequenceEqual([1234.5, -12345.25, null], row[0..3].TryParse<double>().ToArray());
+        var indices = row[[1, 0]];
+        Assert.AreSequenceEqual([-12345.25, 1234.5], indices.ParseToArray<double>());
+        Assert.AreSequenceEqual([-12345.25f, 1234.5f], indices.TryParse<float>().ToArray());
     }
     [TestMethod]
     [DataRow(false)]

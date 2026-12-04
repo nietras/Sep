@@ -106,7 +106,8 @@ SepParserAvx512To2x256To512CmpOrMoveMaskTzcnt : ISepParser
             var bytes = bytes0.ToVector512Unsafe().WithUpper(bytes1);
 
             var lineEndings = MoveMask(Vec.Equals(bytes, nls)) | MoveMask(Vec.Equals(bytes, crs));
-            var separatorsMask = MoveMask(Vec.Equals(bytes, sps));
+            var separators = Vec.Equals(bytes, sps);
+            var separatorsMask = MoveMask(separators);
             var separatorLineEndingsMask = separatorsMask | lineEndings;
             var specialCharMask = separatorLineEndingsMask | MoveMask(Vec.Equals(bytes, qts));
 
@@ -117,8 +118,21 @@ SepParserAvx512To2x256To512CmpOrMoveMaskTzcnt : ISepParser
                 // Combine mask mismatch and quote state without overflowing a full-width mask.
                 if (((separatorsMask ^ specialCharMask) | quoteCount) == 0)
                 {
-                    colInfosRefCurrent = ref ParseSeparatorsMask<TColInfo, TColInfoMethods>(
-                        separatorsMask, charsIndex, ref colInfosRefCurrent);
+#if NET10_0_OR_GREATER
+                    if (typeof(TColInfo) == typeof(int) &&
+                        System.Runtime.Intrinsics.X86.Avx512Vbmi2.IsSupported)
+                    {
+                        ref var colEndsRefCurrent = ref As<TColInfo, int>(ref colInfosRefCurrent);
+                        colEndsRefCurrent = ref ParseSeparatorsMaskCompressed(
+                            separators, separatorsMask, charsIndex, ref colEndsRefCurrent);
+                        colInfosRefCurrent = ref As<int, TColInfo>(ref colEndsRefCurrent);
+                    }
+                    else
+#endif
+                    {
+                        colInfosRefCurrent = ref ParseSeparatorsMask<TColInfo, TColInfoMethods>(
+                            separatorsMask, charsIndex, ref colInfosRefCurrent);
+                    }
                 }
                 else
                 {

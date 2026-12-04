@@ -55,6 +55,7 @@ public sealed partial class SepReader : SepReaderState
         _continueOnCapturedContext = options.AsyncContinueOnCapturedContext;
         _arrayPool = new();
 
+        _fastFloatEnabled = !options.DisableFastFloat;
         _fastFloatDecimalSeparatorOrZero = options.DisableFastFloat
             ? '\0'
             : GetFastFloatDecimalSeparator(_cultureInfo);

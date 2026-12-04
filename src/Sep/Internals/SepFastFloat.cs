@@ -54,23 +54,29 @@ static partial class SepFastFloat
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseDouble(ReadOnlySpan<byte> s, out double value, char decimalSeparator = '.',
-        bool allowSpecial = true, bool allowLeadingWhitespace = false) =>
-        TryParse<byte, double>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace);
+        bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
+        TryParse<byte, double>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseDouble(ReadOnlySpan<char> s, out double value, char decimalSeparator = '.',
-        bool allowSpecial = true, bool allowLeadingWhitespace = false) =>
-        TryParse<char, double>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace);
+        bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
+        TryParse<char, double>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseSingle(ReadOnlySpan<byte> s, out float value, char decimalSeparator = '.',
-        bool allowSpecial = true, bool allowLeadingWhitespace = false) =>
-        TryParse<byte, float>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace);
+        bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
+        TryParse<byte, float>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseSingle(ReadOnlySpan<char> s, out float value, char decimalSeparator = '.',
-        bool allowSpecial = true, bool allowLeadingWhitespace = false) =>
-        TryParse<char, float>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace);
+        bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
+        TryParse<char, float>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool TryParseInfinityAlias<TChar, T>(ReadOnlySpan<TChar> s, out T value)
+        where TChar : unmanaged
+        where T : struct =>
+        TryParseSpecial(s, out value, allowSpecial: false, allowInfinityAlias: true);
 
     /// <summary>
     /// The hot path, specialized for byte/char input and double/float output. Parses
@@ -79,7 +85,7 @@ static partial class SepFastFloat
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static bool TryParse<TChar, T>(ReadOnlySpan<TChar> s, out T value, char decimalSeparator,
-        bool allowSpecial, bool allowLeadingWhitespace)
+        bool allowSpecial, bool allowLeadingWhitespace, bool allowInfinityAlias)
         where TChar : unmanaged
         where T : struct
     {
@@ -91,6 +97,7 @@ static partial class SepFastFloat
         uint c = CodeUnit(ref p, i);
         if (allowLeadingWhitespace && IsAsciiWhitespace(c))
         {
+            allowInfinityAlias = false;
             do
             {
                 if (++i == len) { goto Invalid; }
@@ -142,7 +149,10 @@ static partial class SepFastFloat
         }
         if (digits == 0)
         {
-            if (allowSpecial) { return TryParseSpecial(s, out value); }
+            if (allowSpecial || allowInfinityAlias)
+            {
+                return TryParseSpecial(s, out value, allowSpecial, allowInfinityAlias);
+            }
             goto Invalid;
         }
         if (i < len)
@@ -469,7 +479,8 @@ static partial class SepFastFloat
     /// The non-numeric values double.Parse and float.Parse accept with the invariant culture, case-insensitively and
     /// with an optional sign: Infinity and NaN (but not "inf").
     /// </summary>
-    static bool TryParseSpecial<TChar, T>(ReadOnlySpan<TChar> s, out T value)
+    static bool TryParseSpecial<TChar, T>(ReadOnlySpan<TChar> s, out T value,
+        bool allowSpecial, bool allowInfinityAlias)
         where TChar : unmanaged
         where T : struct
     {
@@ -482,7 +493,7 @@ static partial class SepFastFloat
             negative = sign == '-';
             s = s.Slice(1);
         }
-        if (EqualsAsciiIgnoreCase(s, "Infinity"u8))
+        if (allowSpecial && EqualsAsciiIgnoreCase(s, "Infinity"u8))
         {
             value = typeof(T) == typeof(double)
                 ? Unsafe.BitCast<double, T>(negative ? double.NegativeInfinity : double.PositiveInfinity)
@@ -490,11 +501,16 @@ static partial class SepFastFloat
 
             return true;
         }
-        if (EqualsAsciiIgnoreCase(s, "NaN"u8))
+        if (allowSpecial && EqualsAsciiIgnoreCase(s, "NaN"u8))
         {
             value = typeof(T) == typeof(double) ? Unsafe.BitCast<double, T>(double.NaN) : Unsafe.BitCast<float, T>(float.NaN);
 
             return true;
+        }
+        if (allowInfinityAlias && EqualsAsciiIgnoreCase(s, "inf"u8))
+        {
+            return Finish(typeof(T) == typeof(double) ? DoubleInfinityBits : SingleInfinityBits,
+                negative, out value);
         }
         value = default;
 

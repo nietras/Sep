@@ -18,7 +18,7 @@ namespace nietras.SeparatedValues.Test;
 /// <summary>
 /// SepFastFloat must be correctly rounded, generally matching double.Parse / float.Parse (invariant culture), must return
 /// true for every well-formed number with at most 19 significant digits, and must return false for anything outside its
-/// grammar <c>[+-]digits[.digits][(e|E)[+-]digits]</c> (plus Infinity/NaN).
+/// grammar <c>[+-]digits[.digits][(e|E)[+-]digits]</c> (plus Infinity/NaN and the inf alias).
 /// </summary>
 [TestClass]
 public class SepFastFloatTest
@@ -89,7 +89,7 @@ public class SepFastFloatTest
         "", " ", "  ", "\t", " 1", "1 ", "\t1", "1\t", "1\n", "+", "-", ".", "-.", "+.", "e", "e5", ".e5", "-e5", "1e",
         "1e+", "1e-", "1E", "1.2.3", "1..2", "1,000", "1,5", "1,000.5", "0x10", "0X1F", "1f", "1d", "1m", "abc", "--1",
         "+-1", "-+1", "++1", "1e5e5", "1e5.5", "1e++5", "1e--5", "1e+-5", "1_000", "1 000", "1'000", "١", "１",
-        "inf", "Inf", "-inf", "+INF", "infinit", "infinityy", "nana", "na", "∞", "-∞", "1\0", "\01", "1-", "1+",
+        "infinit", "infinityy", "nana", "na", "∞", "-∞", "1\0", "\01", "1-", "1+",
         "(1)", "$1", "1%", "1.0f", "e1", "E1", "1e1.", "1.e", ".e", "+.e1", "0x", "1.5E+", "1.5E-", "1..", "..1",
     ];
 
@@ -119,6 +119,36 @@ public class SepFastFloatTest
         Assert.IsFalse(SepFastFloat.TryParseSingle(utf8, out _), $"TryParseSingle accepted \"{s}\"");
         Assert.IsFalse(SepFastFloat.TryParseDouble(s.AsSpan(), out _), $"UTF-16 TryParseDouble accepted \"{s}\"");
         Assert.IsFalse(SepFastFloat.TryParseSingle(s.AsSpan(), out _), $"UTF-16 TryParseSingle accepted \"{s}\"");
+    }
+    [TestMethod]
+    public void SepFastFloatTest_InfinityAlias_BothEncodings()
+    {
+        foreach (var (text, negative) in new[] { ("inf", false), ("Inf", false), ("+INF", false), ("-inf", true) })
+        {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            var expectedDouble = negative ? double.NegativeInfinity : double.PositiveInfinity;
+            var expectedSingle = negative ? float.NegativeInfinity : float.PositiveInfinity;
+            Assert.IsTrue(SepFastFloat.TryParseDouble(bytes, out var d8), text);
+            Assert.IsTrue(SepFastFloat.TryParseDouble(text.AsSpan(), out var d16), text);
+            Assert.IsTrue(SepFastFloat.TryParseSingle(bytes, out var f8), text);
+            Assert.IsTrue(SepFastFloat.TryParseSingle(text.AsSpan(), out var f16), text);
+            Assert.AreEqual(expectedDouble, d8, text);
+            Assert.AreEqual(expectedDouble, d16, text);
+            Assert.AreEqual(expectedSingle, f8, text);
+            Assert.AreEqual(expectedSingle, f16, text);
+        }
+    }
+    [TestMethod]
+    public void SepFastFloatTest_InfinityAlias_RejectsPartialAndOtherSpecials()
+    {
+        foreach (var text in new[] { "", "+", "-", "infinityy", "infinit", " inf", "inf " })
+        {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            Assert.IsFalse(SepFastFloat.TryParseDouble(bytes, out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseDouble(text.AsSpan(), out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseSingle(bytes, out _), text);
+            Assert.IsFalse(SepFastFloat.TryParseSingle(text.AsSpan(), out _), text);
+        }
     }
     [TestMethod]
     [DataRow("12,34567890")]
@@ -529,6 +559,8 @@ public class SepFastFloatTest
     [TestMethod]
     [DataRow(" ")]
     [DataRow("\t\r\n")]
+    [DataRow(" inf")]
+    [DataRow("\tinf")]
     [DataRow(" 1.5 ")]
     [DataRow("\u00A01.5")]
     [DataRow("\u20031.5")]
@@ -1402,7 +1434,9 @@ public class SepFastFloatTest
     static bool IsSpecial(ReadOnlySpan<byte> s)
     {
         if (s.Length != 0 && (s[0] == '+' || s[0] == '-')) { s = s.Slice(1); }
-        return System.Text.Ascii.EqualsIgnoreCase(s, "infinity"u8) || System.Text.Ascii.EqualsIgnoreCase(s, "nan"u8);
+        return System.Text.Ascii.EqualsIgnoreCase(s, "infinity"u8) ||
+            System.Text.Ascii.EqualsIgnoreCase(s, "inf"u8) ||
+            System.Text.Ascii.EqualsIgnoreCase(s, "nan"u8);
     }
     /// <summary>
     /// A random well-formed number: optional sign, 1..maxDigits digits (sometimes biased towards 0, 9, 4/5 runs to

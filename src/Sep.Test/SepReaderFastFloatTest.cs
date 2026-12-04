@@ -23,7 +23,11 @@ public class SepReaderFastFloatTest
     [DataRow(" 1.5 ")]
     [DataRow("NaN")]
     [DataRow("-Infinity")]
-    [DataRow("inf")]
+    [DataRow("infinit")]
+    [DataRow("infinityy")]
+    [DataRow(" inf")]
+    [DataRow("inf ")]
+    [DataRow("i,nf")]
     [DataRow("")]
     [DataRow("not-a-number")]
     [DataRow("1e")]
@@ -32,6 +36,31 @@ public class SepReaderFastFloatTest
     public void SepReaderFastFloatTest_InvariantCulture_MatchesBcl(string text)
     {
         AssertReaderMatchesBcl(text, CultureInfo.InvariantCulture, disableFastFloat: false, '.');
+        AssertReaderMatchesBcl(text, CultureInfo.InvariantCulture, disableFastFloat: true, '\0');
+    }
+    [TestMethod]
+    [DataRow("inf", false)]
+    [DataRow("Inf", false)]
+    [DataRow("+INF", false)]
+    [DataRow("-inf", true)]
+    public void SepReaderFastFloatTest_AbbreviatedInfinity_PreservesFastFloatCompatibility(string text, bool negative)
+    {
+        foreach (var culture in new CultureInfo?[] { CultureInfo.InvariantCulture, null, (CultureInfo)CultureInfo.InvariantCulture.Clone() })
+        {
+            using var reader = CreateReader(text, culture, disableFastFloat: false);
+            Assert.IsTrue(reader.MoveNext(), text);
+            var col = reader.Current[0];
+            var expectedDouble = negative ? double.NegativeInfinity : double.PositiveInfinity;
+            var expectedSingle = negative ? float.NegativeInfinity : float.PositiveInfinity;
+            Assert.AreEqual(expectedDouble, col.Parse<double>(), text);
+            Assert.AreEqual(expectedSingle, col.Parse<float>(), text);
+            Assert.IsTrue(col.TryParse<double>(out var d), text);
+            Assert.AreEqual(expectedDouble, d, text);
+            Assert.IsTrue(col.TryParse<float>(out var f), text);
+            Assert.AreEqual(expectedSingle, f, text);
+            Assert.AreEqual(expectedDouble, col.TryParse<double>(), text);
+            Assert.AreEqual(expectedSingle, col.TryParse<float>(), text);
+        }
         AssertReaderMatchesBcl(text, CultureInfo.InvariantCulture, disableFastFloat: true, '\0');
     }
     [TestMethod]

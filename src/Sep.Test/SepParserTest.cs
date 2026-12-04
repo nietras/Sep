@@ -412,9 +412,9 @@ public class SepParserTest
 
     record struct Expected(int[] ColEnds, int NextStart, int RowLineEndingOffset, int LineNumber);
 
-    record ExpectedParsedRow(int[] ColEnds, int LineNumberTo);
-    record ExpectedParsingRow(int[] ColEnds, int LineNumberTo, int CharsStartIndex, int ColEndsStartIndex, int ColCount);
-    record ExpectedOutput(ExpectedParsedRow[] ExpectedRows, ExpectedParsingRow ExpectedParsingRow);
+    sealed record ExpectedParsedRow(int[] ColEnds, int LineNumberTo);
+    sealed record ExpectedParsingRow(int[] ColEnds, int LineNumberTo, int CharsStartIndex, int ColEndsStartIndex, int ColCount);
+    sealed record ExpectedOutput(ExpectedParsedRow[] ExpectedRows, ExpectedParsingRow ExpectedParsingRow);
 
     void AssertParserOutput(ISepParser parser, int charsStart, int charsEnd, Expected[] expectedSet)
     {

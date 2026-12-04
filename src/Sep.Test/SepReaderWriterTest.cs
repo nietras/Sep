@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -142,8 +141,8 @@ public class SepReaderWriterTest
 
     static async ValueTask AssertCopyColumnsManualSyncAsync(string text)
     {
-        AssertCopyColumnsNewRowSync(text);
-        await AssertCopyColumnsNewRowAsync(text);
+        AssertCopyColumnsManualSync(text);
+        await AssertCopyColumnsManualAsync(text);
     }
 
     static void AssertCopyColumnsManualSync(string text)

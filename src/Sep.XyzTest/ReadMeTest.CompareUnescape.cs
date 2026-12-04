@@ -11,7 +11,7 @@ namespace nietras.SeparatedValues.XyzTest;
 
 public partial class ReadMeTest
 {
-    record UnescapeTest(string ColText, bool IsValid = false);
+    sealed record UnescapeTest(string ColText, bool IsValid = false);
 
     [TestMethod]
     public void ReadMeTest_CompareUnescape()

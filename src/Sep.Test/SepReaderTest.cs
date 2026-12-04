@@ -32,7 +32,7 @@ public partial class SepReaderTest
         (o, t) => o.FromAsync("name", n => new MemoryStream(Encoding.UTF8.GetBytes(t))),
     ];
 
-    record Values(string C1, string C2, string C3);
+    sealed record Values(string C1, string C2, string C3);
 
     [TestMethod]
     [DataRow(false)]
@@ -1098,7 +1098,7 @@ public partial class SepReaderTest
         });
     }
 
-    class FakeLongMemoryStream(byte[] buffer, long fakeLength) : MemoryStream(buffer)
+    sealed class FakeLongMemoryStream(byte[] buffer, long fakeLength) : MemoryStream(buffer)
     {
         public override long Length => fakeLength;
     }
@@ -1276,7 +1276,7 @@ public partial class SepReaderTest
     }
     // Sep previously depended on Peek to check if \r followed by \n. This
     // cannot be used reliably, though, since Peek may return -1.
-    class NoPeekStringReader(string s) : StringReader(s)
+    sealed class NoPeekStringReader(string s) : StringReader(s)
     {
         public override int Peek() => -1;
     }

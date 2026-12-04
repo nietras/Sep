@@ -249,7 +249,7 @@ public partial class ReadMeTest
         CollectionAssert.AreEqual(expected, actual);
     }
 
-    record Person(string Name, DateOnly BirthDay, string Address);
+    sealed record Person(string Name, DateOnly BirthDay, string Address);
 
     [TestMethod]
     public void ReadMeTest_Example_Write_Read_Objects()

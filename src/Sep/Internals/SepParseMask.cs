@@ -138,7 +138,6 @@ static partial class SepParseMask
                 ref rowLineEndingOffset, ref quoteCount,
                 ref colInfosRef, ref lineNumber);
         }
-
         var mask = separatorLineEndingsMask & ~quotedMask;
         while (mask != 0)
         {
@@ -205,10 +204,7 @@ static partial class SepParseMask
                 // If next char is a line feed, don't count it in line number,
                 // but let that happen on the line feed when handled next.
                 var oneCharAhead = Add(ref charsRef, relativeIndex + 1);
-                if (oneCharAhead != LineFeed)
-                {
-                    ++lineNumber;
-                }
+                if (oneCharAhead != LineFeed) { ++lineNumber; }
                 goto RETURN;
             }
             if (c == LineFeed)
@@ -216,9 +212,9 @@ static partial class SepParseMask
                 ++lineNumber;
                 goto RETURN;
             }
-            if (c != Quote) goto RETURN;
+            if (c != Quote) { goto RETURN; }
         }
-        if (c == separator) goto ADDCOLEND;
+        if (c == separator) { goto ADDCOLEND; }
         if (c == CarriageReturn)
         {
             // If \r=CR, we should always be able to look 1 ahead, and if char not valid should not be \n=LF
@@ -351,15 +347,12 @@ static partial class SepParseMask
         where TColInfoMethods : ISepColInfoMethods<TColInfo>
     {
         var c = Add(ref charsRef, relativeIndex);
-        if (c == separator) goto ADDCOLEND;
+        if (c == separator) { goto ADDCOLEND; }
         if (c == CarriageReturn)
         {
             // If \r=CR, we should always be able to look 1 ahead, and if char not valid should not be \n=LF
             var oneCharAhead = Add(ref charsRef, relativeIndex + 1);
-            if (oneCharAhead == LineFeed)
-            {
-                ++rowLineEndingOffset;
-            }
+            if (oneCharAhead == LineFeed) { ++rowLineEndingOffset; }
             goto NEWLINE;
         }
         if (c == LineFeed) { goto NEWLINE; }

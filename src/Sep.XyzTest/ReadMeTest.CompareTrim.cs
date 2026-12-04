@@ -1,6 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+#if NET11_0
+using System.IO;
+#endif
 using System.Text;
 using CsvHelper;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -94,7 +97,7 @@ public partial class ReadMeTest
 
         var text = sb.ToString();
         Trace.WriteLine(text);
-#if NET9_0
+#if NET11_0
         // Only write to file on latest version to avoid multiple accesses
         File.WriteAllText("../../../CompareTrim.md", text, Encoding.UTF8);
 #endif

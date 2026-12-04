@@ -12,11 +12,13 @@ public class InterpolatedStringHandlerRow
     readonly Dictionary<string, string> _nameToValue = new();
     internal readonly StringBuilder _stringBuilder = new();
 
+#pragma warning disable CA1044 // Intentional write-only test helper for interpolated string assignment
     public TraceInterpolatedStringHandler this[string index]
     {
         [param: InterpolatedStringHandlerArgument("")]
         set { _nameToValue[index] = value.GetFormattedText(); }
     }
+#pragma warning restore CA1044 // Intentional write-only test helper for interpolated string assignment
 
     [SpecialName]
 #pragma warning disable CA1045 // Do not pass types by reference

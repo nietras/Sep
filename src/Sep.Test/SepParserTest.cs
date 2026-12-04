@@ -33,16 +33,17 @@ public class SepParserTest
         _stateUnescape._colEndsOrColInfos = _colEndsOrColInfos;
     }
 
-    public static IEnumerable<object[]> Parsers => SepParserFactory.CreateAvailableParsers()
-        .Select(f => new object[] { f.Value });
+    public static IEnumerable<object> Parsers => SepParserFactory.CreateAvailableParsers()
+        .Select(f => f.Value);
 
     public static IEnumerable<object[]> ParsersAndColInfos => Parsers
-        .SelectMany(p => new[] { new object[] { p[0], false }, new object[] { p[0], true } });
+        .SelectMany(p => new[] { new object[] { p, false }, new object[] { p, true } });
 
     [TestMethod]
     [DynamicData(nameof(ParsersAndColInfos))]
     public void SepParserTest_Options(object parserObject, bool colInfos)
     {
+        ArgumentNullException.ThrowIfNull(parserObject);
         var parser = (ISepParser)parserObject;
         foreach (var separator in new[] { '\t', Sep.Min.Separator, ';', ',', Sep.Max.Separator })
         {
@@ -62,6 +63,7 @@ public class SepParserTest
     [DynamicData(nameof(ParsersAndColInfos))]
     public void SepParserTest_LineEndingOptions(object parserObject, bool colInfos)
     {
+        ArgumentNullException.ThrowIfNull(parserObject);
         var parser = (ISepParser)parserObject;
         var options = new SepParserOptions(Sep.Default);
         foreach (var lineEnding in new[] { '\n', '\r' })
@@ -97,6 +99,7 @@ public class SepParserTest
     [DynamicData(nameof(ParsersAndColInfos))]
     public void SepParserTest_QuoteCount_NoProgress(object parserObject, bool colInfos)
     {
+        ArgumentNullException.ThrowIfNull(parserObject);
         var parser = (ISepParser)parserObject;
         using var state = CreateState("");
         state._parsingRowQuoteCount = nuint.MaxValue;
@@ -117,6 +120,7 @@ public class SepParserTest
     [DynamicData(nameof(ParsersAndColInfos))]
     public void SepParserTest_QuoteCount_ContinuationAndIndependentStates(object parserObject, bool colInfos)
     {
+        ArgumentNullException.ThrowIfNull(parserObject);
         var parser = (ISepParser)parserObject;
         var text = "\"" + new string('x', 80) + ";\"\"q\r\nmore\";end\r\nplain;\"last\"\"open";
         using var state = CreateState(text[..81]);

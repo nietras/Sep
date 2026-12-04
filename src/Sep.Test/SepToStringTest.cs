@@ -117,6 +117,7 @@ public class SepToStringTest
     [DynamicData(nameof(PerColFactories))]
     public void SepToStringTest_PoolPerCol_NegativeColIndex(SepCreateToString create)
     {
+        ArgumentNullException.ThrowIfNull(create);
         // An empty array makes the unchecked -1 load read zero, not a forged nonzero reference.
         using var pool = create(null, colCount: 0);
 

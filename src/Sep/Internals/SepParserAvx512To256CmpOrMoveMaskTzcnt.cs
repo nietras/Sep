@@ -125,7 +125,7 @@ SepParserAvx512To256CmpOrMoveMaskTzcnt : ISepParser
 #if NET10_0_OR_GREATER
                     if (typeof(TColInfo) == typeof(int) && Avx512Vbmi2.IsSupported)
                     {
-                        var separators = Vector512.Equals(v, Vector512.Create((ushort)separator));
+                        var separators = ISA.ConvertToVector512UInt16(spsEq.AsSByte());
                         colInfosRefCurrent = ref As<int, TColInfo>(ref ParseSeparatorsMaskCompressed(
                             separators, (uint)separatorsMask, charsIndex, ref As<TColInfo, int>(ref colInfosRefCurrent)));
                     }

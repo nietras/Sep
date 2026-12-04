@@ -63,6 +63,27 @@ static partial class SepParseMask
 
 #if NET10_0_OR_GREATER
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static ref int ParseSeparatorsMaskCompressed(
+        Vector512<ushort> separators, uint mask, int charsIndex, ref int colEndsRef)
+    {
+        var indices = Vector512.Create(
+            (ushort)0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+            16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31);
+        var compressed = Avx512Vbmi2.Compress(Vector512<ushort>.Zero, separators, indices);
+        var count = BitOperations.PopCount(mask);
+        var offset = Vector512.Create(charsIndex);
+        // The scanner reserves 32 entries; full stores may overwrite unused padding.
+        (Avx512F.ConvertToVector512Int32(compressed.GetLower()) + offset)
+            .StoreUnsafe(ref Add(ref colEndsRef, 1));
+        if (count > Vector512<int>.Count)
+        {
+            (Avx512F.ConvertToVector512Int32(compressed.GetUpper()) + offset)
+                .StoreUnsafe(ref Add(ref colEndsRef, 1 + Vector512<int>.Count));
+        }
+        return ref Add(ref colEndsRef, count);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static unsafe ref int ParseSeparatorsMaskVbmi2(nuint mask, int count, int charsIndex, ref int colEndsRef)
     {
         // Broadcast each mask byte to its eight position lanes, then test each lane's bit.

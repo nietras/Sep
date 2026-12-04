@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 
 namespace nietras.SeparatedValues;
 
-internal sealed class SepArrayPoolAccessIndexed : IDisposable
+sealed class SepArrayPoolAccessIndexed : IDisposable
 {
     [ExcludeFromCodeCoverage]
     readonly record struct Key(int Index, Type Type);

@@ -2,7 +2,7 @@
 
 namespace nietras.SeparatedValues;
 
-internal class SepCheck
+class SepCheck
 {
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     //[ExcludeFromCodeCoverage] // Block after throw will never be covered

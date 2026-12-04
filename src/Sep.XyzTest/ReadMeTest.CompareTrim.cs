@@ -1,17 +1,18 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+#if NET11_0
 using System.IO;
+#endif
 using System.Text;
 using CsvHelper;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Sylvan.Data.Csv;
 
 namespace nietras.SeparatedValues.XyzTest;
 
 public partial class ReadMeTest
 {
-    record TrimTest(string ColText, bool IsValid = false);
+    sealed record TrimTest(string ColText, bool IsValid = false);
 
     [TestMethod]
     public void ReadMeTest_CompareTrim()
@@ -96,7 +97,7 @@ public partial class ReadMeTest
 
         var text = sb.ToString();
         Trace.WriteLine(text);
-#if NET9_0
+#if NET11_0
         // Only write to file on latest version to avoid multiple accesses
         File.WriteAllText("../../../CompareTrim.md", text, Encoding.UTF8);
 #endif
@@ -114,18 +115,6 @@ public partial class ReadMeTest
         using var csvParser = CsvReader.FromText(colText, config);
         Assert.IsTrue(csvParser.Read());
         return csvParser[0].ToString();
-    }
-
-    static string TrimSylvan(string colText)
-    {
-        var options = new CsvDataReaderOptions
-        {
-            HasHeaders = false,
-        };
-        using var reader = new StringReader(colText);
-        using var csvReader = Sylvan.Data.Csv.CsvDataReader.Create(reader, options);
-        SepAssert.Assert(csvReader.Read());
-        return csvReader.GetString(0);
     }
 
     static string TrimSep(SepTrim trim, bool unescape, string colText)

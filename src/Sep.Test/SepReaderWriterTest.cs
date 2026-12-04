@@ -142,8 +142,8 @@ public class SepReaderWriterTest
 
     static async ValueTask AssertCopyColumnsManualSyncAsync(string text)
     {
-        AssertCopyColumnsNewRowSync(text);
-        await AssertCopyColumnsNewRowAsync(text);
+        AssertCopyColumnsManualSync(text);
+        await AssertCopyColumnsManualAsync(text);
     }
 
     static void AssertCopyColumnsManualSync(string text)

@@ -68,7 +68,7 @@ public class InterpolatedStringHandlerTest
 
         public void LogMessage(LogLevel level, LogInterpolatedStringHandler builder)
         {
-            if (EnabledLevel < level) return;
+            if (EnabledLevel < level) { return; }
             Trace.WriteLine(builder.GetFormattedText());
         }
     }

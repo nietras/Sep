@@ -2,7 +2,7 @@
 # Also see: https://docs.microsoft.com/en-us/dotnet/fundamentals/code-analysis/code-style-rule-options
 # Example: https://github.com/jasontaylordev/CleanArchitecture/blob/main/.editorconfig
 
-root=true
+root = true
 
 # All files
 [*]
@@ -16,31 +16,26 @@ indent_size = 2
 [*.{props,targets,ruleset,config,nuspec,resx,vsixmanifest,vsct}]
 indent_size = 2
 
+# yaml files (for prettier)
+[*.{yml,yaml}]
+charset = utf-8
+insert_final_newline = true
+indent_size = 2
+
 # Code files
 [*.{cs,csx,vb,vbx}]
 indent_size = 4
 insert_final_newline = true
 charset = utf-8-bom
 
-# yaml files (for prettier)
-[*.{yml,yaml}]
-charset = utf-8
-insert_final_newline = true
-indent_size = 2
-end_of_line = auto
-
 #sort System.* using directives alphabetically, and place them before other usings
 dotnet_sort_system_directives_first = true
 
-# IDE0040: Add accessibility modifiers
-# Avoid 'private ' on members, methods etc.
-dotnet_style_require_accessibility_modifiers = omit_if_default
-
 # Naming rules
 
-dotnet_naming_rule.types_and_namespaces_should_be_pascalcase.severity = suggestion
-dotnet_naming_rule.types_and_namespaces_should_be_pascalcase.symbols = types_and_namespaces
-dotnet_naming_rule.types_and_namespaces_should_be_pascalcase.style = pascalcase
+dotnet_naming_rule.types_should_be_pascalcase.severity = suggestion
+dotnet_naming_rule.types_should_be_pascalcase.symbols = types
+dotnet_naming_rule.types_should_be_pascalcase.style = pascalcase
 
 dotnet_naming_rule.interfaces_should_be_ipascalcase.severity = suggestion
 dotnet_naming_rule.interfaces_should_be_ipascalcase.symbols = interfaces
@@ -140,19 +135,16 @@ dotnet_naming_symbols.private_fields.applicable_kinds = field
 dotnet_naming_symbols.private_fields.applicable_accessibilities = private, protected, protected_internal, private_protected
 dotnet_naming_symbols.private_fields.required_modifiers = 
 
-dotnet_naming_symbols.private_static_fields.applicable_kinds = field
-dotnet_naming_symbols.private_static_fields.applicable_accessibilities = private, protected, protected_internal, private_protected
-dotnet_naming_symbols.private_static_fields.required_modifiers = static
-
-dotnet_naming_symbols.types_and_namespaces.applicable_kinds = namespace, class, struct, interface, enum
-dotnet_naming_symbols.types_and_namespaces.applicable_accessibilities = public, internal, private, protected, protected_internal, private_protected
-dotnet_naming_symbols.types_and_namespaces.required_modifiers = 
+# Keep the established lowercase nietras namespace unconstrained.
+dotnet_naming_symbols.types.applicable_kinds = class, struct, interface, enum, delegate
+dotnet_naming_symbols.types.applicable_accessibilities = public, internal, private, protected, protected_internal, private_protected
+dotnet_naming_symbols.types.required_modifiers =
 
 dotnet_naming_symbols.non_field_members.applicable_kinds = property, event, method
 dotnet_naming_symbols.non_field_members.applicable_accessibilities = public, internal, private, protected, protected_internal, private_protected
 dotnet_naming_symbols.non_field_members.required_modifiers = 
 
-dotnet_naming_symbols.type_parameters.applicable_kinds = namespace
+dotnet_naming_symbols.type_parameters.applicable_kinds = type_parameter
 dotnet_naming_symbols.type_parameters.applicable_accessibilities = *
 dotnet_naming_symbols.type_parameters.required_modifiers = 
 
@@ -246,7 +238,7 @@ dotnet_diagnostic.IDE0090.severity = warning
 # CA1034: Nested types should not be visible
 dotnet_diagnostic.CA1034.severity = none
 # CA1050: Declare types in namespaces
-dotnet_diagnostic.CA1050.severity = none
+dotnet_diagnostic.CA1050.severity = warning
 # CA1822: Member does not access instance data and can be marked as static
 dotnet_diagnostic.CA1822.severity = warning
 # CA2211: Non-constant fields should not be visible
@@ -292,7 +284,7 @@ dotnet_diagnostic.CA1834.severity = warning
 dotnet_diagnostic.CA1851.severity = warning
 
 # CA1852: Type 'XYZ' can be sealed because it has no subtypes in its containing assembly and is not externally visible
-dotnet_diagnostic.CA1834.severity = warning
+dotnet_diagnostic.CA1852.severity = warning
 
 # CA2007: Do not directly await a Task
 dotnet_diagnostic.CA2007.severity = warning
@@ -313,22 +305,12 @@ dotnet_diagnostic.CA2214.severity = warning
 dotnet_diagnostic.CA2227.severity = warning
 
 
-# CA1034: Nested types should not be visible (humbug)
-dotnet_diagnostic.CA1034.severity = none 
 # CA1043: Use integral or string argument for indexers (humbug)
 dotnet_diagnostic.CA1043.severity = none 
-# CA1044: Properties should not be write only
-dotnet_diagnostic.CA1044.severity = none
 # CA1045: Do not pass types by reference
 dotnet_diagnostic.CA1045.severity = none
-# CA1050: Declare types in namespaces
-dotnet_diagnostic.CA1050.severity = warning
-# CA1052: Static holder types should be Static or NotInheritable
-dotnet_diagnostic.CA1052.severity = warning
 # CA1062: Validate arguments of public methods
 dotnet_diagnostic.CA1062.severity = warning
-# CA1065: Do not raise exceptions in unexpected locations
-dotnet_diagnostic.CA1065.severity = warning
 # CA1305: Specify IFormatProvider
 dotnet_diagnostic.CA1305.severity = none
 # CA1707: Identifiers should not contain underscores (humbug)
@@ -341,7 +323,19 @@ dotnet_diagnostic.CA1815.severity = none
 dotnet_diagnostic.CA5394.severity = none
 
 
-[*.cs]
+[*.{cs,csx}]
+# IDE0040: Omit default accessibility modifiers
+dotnet_style_require_accessibility_modifiers = omit_if_default
+dotnet_diagnostic.IDE0040.severity = warning
+
+# IDE0011: Always use braces
+csharp_prefer_braces = true
+dotnet_diagnostic.IDE0011.severity = warning
+
+# Allow blank lines where they separate declarations or blocks
+csharp_style_allow_blank_lines_between_consecutive_braces_experimental = true
+dotnet_diagnostic.IDE2002.severity = warning
+
 #indent switch case contents.
 csharp_indent_case_contents = true
 #indent switch labels
@@ -366,7 +360,7 @@ csharp_style_namespace_declarations = file_scoped:warning
 
 #require NO space between a cast and the value
 csharp_space_after_cast = false
-#require a space before the colon for bases or interfaces in a type declaration
+#require a space after the colon for bases or interfaces in a type declaration
 csharp_space_after_colon_in_inheritance_clause = true
 #require a space after a keyword in a control flow statement such as a for loop
 csharp_space_after_keywords_in_control_flow_statements = true
@@ -380,7 +374,7 @@ csharp_space_between_method_call_name_and_opening_parenthesis = false
 csharp_space_between_method_call_parameter_list_parentheses = false
 #remove space within empty parameter list parentheses for a method declaration
 csharp_space_between_method_declaration_empty_parameter_list_parentheses = false
-#place a space character after the opening parenthesis and before the closing parenthesis of a method declaration parameter list.
+#do not place spaces inside method declaration parentheses
 csharp_space_between_method_declaration_parameter_list_parentheses = false
 
 #Formatting - wrapping options

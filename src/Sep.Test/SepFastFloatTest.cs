@@ -32,8 +32,8 @@ public class SepFastFloatTest
     // Hand-written edge cases
     // ------------------------------------------------------------------------------------------------------------
 
-    public static SepFastFloatTheoryData<string> EdgeCases { get; } = new()
-    {
+    public static IReadOnlyList<string> EdgeCases { get; } =
+    [
         // zeros and signs
         "0", "-0", "+0", "0.0", "-0.0", "+0.0", "0.", "-0.", ".0", "-.0", "00000", "-00000.00000", "0e0", "-0e-0", "0E+0",
         "0e999999999", "-0e999999999", "0e-999999999", "-0e-999999999", "0.000000000000000000000000000000000000000000",
@@ -82,20 +82,20 @@ public class SepFastFloatTest
         "0.30000000000000000000000000000000000000000000000000001", "0.29999999999999998889776975374843459576368331909180",
         // special values (accepted case-insensitively by double.Parse)
         "Infinity", "-Infinity", "+Infinity", "infinity", "INFINITY", "-iNfInItY", "NaN", "nan", "-NaN", "+nan", "NAN",
-    };
+    ];
 
-    public static SepFastFloatTheoryData<string> InvalidInputs { get; } = new()
-    {
+    public static IReadOnlyList<string> InvalidInputs { get; } =
+    [
         "", " ", "  ", "\t", " 1", "1 ", "\t1", "1\t", "1\n", "+", "-", ".", "-.", "+.", "e", "e5", ".e5", "-e5", "1e",
         "1e+", "1e-", "1E", "1.2.3", "1..2", "1,000", "1,5", "1,000.5", "0x10", "0X1F", "1f", "1d", "1m", "abc", "--1",
         "+-1", "-+1", "++1", "1e5e5", "1e5.5", "1e++5", "1e--5", "1e+-5", "1_000", "1 000", "1'000", "١", "１",
         "inf", "Inf", "-inf", "+INF", "infinit", "infinityy", "nana", "na", "∞", "-∞", "1\0", "\01", "1-", "1+",
         "(1)", "$1", "1%", "1.0f", "e1", "E1", "1e1.", "1.e", ".e", "+.e1", "0x", "1.5E+", "1.5E-", "1..", "..1",
-    };
+    ];
 
     [TestMethod]
     [DynamicData(nameof(EdgeCases))]
-    public void Double_EdgeCases_MatchDoubleParse(string s)
+    public void SepFastFloatTest_Double_EdgeCases_MatchDoubleParse(string s)
     {
         // CheckDouble also requires acceptance of every input with at most 19 significant digits (and Infinity/NaN).
         var failures = new Failures();
@@ -104,7 +104,7 @@ public class SepFastFloatTest
     }
     [TestMethod]
     [DynamicData(nameof(EdgeCases))]
-    public void Single_EdgeCases_MatchSingleParse(string s)
+    public void SepFastFloatTest_Single_EdgeCases_MatchSingleParse(string s)
     {
         var failures = new Failures();
         CheckSingle(Encoding.UTF8.GetBytes(s), failures);
@@ -112,7 +112,7 @@ public class SepFastFloatTest
     }
     [TestMethod]
     [DynamicData(nameof(InvalidInputs))]
-    public void InvalidInputs_ReturnFalse(string s)
+    public void SepFastFloatTest_InvalidInputs_ReturnFalse(string s)
     {
         var utf8 = Encoding.UTF8.GetBytes(s);
         Assert.IsFalse(SepFastFloat.TryParseDouble(utf8, out _), $"TryParseDouble accepted \"{s}\"");
@@ -126,7 +126,7 @@ public class SepFastFloatTest
     [DataRow(",000000001")]
     [DataRow("1,")]
     [DataRow("1,000000059604644776")]
-    public void DecimalSeparator_BothEncodings(string s)
+    public void SepFastFloatTest_DecimalSeparator_BothEncodings(string s)
     {
         var culture = CultureInfo.GetCultureInfo("de-DE");
         var utf8 = Encoding.UTF8.GetBytes(s);
@@ -142,7 +142,7 @@ public class SepFastFloatTest
         Assert.AreEqual(BitConverter.SingleToInt32Bits(expectedSingle), BitConverter.SingleToInt32Bits(f16));
     }
     [TestMethod]
-    public void GroupSeparators_BothEncodings()
+    public void SepFastFloatTest_GroupSeparators_BothEncodings()
     {
         foreach (var (culture, point, group) in new[]
         {
@@ -186,7 +186,7 @@ public class SepFastFloatTest
         }
     }
     [TestMethod]
-    public void GroupSeparators_RandomizedMatchesBcl()
+    public void SepFastFloatTest_GroupSeparators_RandomizedMatchesBcl()
     {
         var random = new Random(217);
         for (var i = 0; i < 10_000; i++)
@@ -209,7 +209,7 @@ public class SepFastFloatTest
         }
     }
     [TestMethod]
-    public void GroupSeparators_UnicodeUtf16()
+    public void SepFastFloatTest_GroupSeparators_UnicodeUtf16()
     {
         var culture = (CultureInfo)Invariant.Clone();
         culture.NumberFormat.NumberDecimalSeparator = ",";
@@ -224,7 +224,7 @@ public class SepFastFloatTest
         Assert.IsFalse(SepFastFloat.TryParseGrouped<byte, float>(Encoding.UTF8.GetBytes(text), ',', group, out _));
     }
     [TestMethod]
-    public void GroupSeparators_AsciiCharactersMatchBcl()
+    public void SepFastFloatTest_GroupSeparators_AsciiCharactersMatchBcl()
     {
         var culture = (CultureInfo)Invariant.Clone();
         for (var c = 1; c < 128; c++)
@@ -247,7 +247,7 @@ public class SepFastFloatTest
         }
     }
     [TestMethod]
-    public void GroupSeparators_BoundariesAndExtremeExponents()
+    public void SepFastFloatTest_GroupSeparators_BoundariesAndExtremeExponents()
     {
         foreach (var (text, supported) in new[]
         {
@@ -279,7 +279,7 @@ public class SepFastFloatTest
         }
     }
     [TestMethod]
-    public void GroupSeparators_UnsupportedCasesReturnFalse()
+    public void SepFastFloatTest_GroupSeparators_UnsupportedCasesReturnFalse()
     {
         foreach (var text in new[]
         {
@@ -298,7 +298,7 @@ public class SepFastFloatTest
         Assert.IsFalse(SepFastFloat.TryParseGrouped<char, double>("1e2".AsSpan(), '.', 'e', out _));
     }
     [TestMethod]
-    public void GroupSeparators_ConflictingSyntaxIsRejected()
+    public void SepFastFloatTest_GroupSeparators_ConflictingSyntaxIsRejected()
     {
         foreach (var group in new[] { '\0', '.', '+', '-', 'e', 'E', '0', '9' })
         {
@@ -315,7 +315,7 @@ public class SepFastFloatTest
         Assert.AreEqual(12.0, value);
     }
     [TestMethod]
-    public void GroupSeparators_MutatedInputMatchesBclWhenAccepted()
+    public void SepFastFloatTest_GroupSeparators_MutatedInputMatchesBclWhenAccepted()
     {
         const string source = "-12,345.678e-2";
         for (var position = 0; position < source.Length; position++)
@@ -348,7 +348,7 @@ public class SepFastFloatTest
         }
     }
     [TestMethod]
-    public void DecimalComma_RandomizedMatchesBcl()
+    public void SepFastFloatTest_DecimalComma_RandomizedMatchesBcl()
     {
         var culture = CultureInfo.GetCultureInfo("de-DE");
         var failures = new Failures();
@@ -395,13 +395,13 @@ public class SepFastFloatTest
     [DataRow("0.123456789012345\u0139")]
     [DataRow("0.12345678\uFF1012345678")]
     [DataRow("0.12345678\uD80012345678")]
-    public void Utf16_NonAsciiDigitsAreRejected(string s)
+    public void SepFastFloatTest_Utf16_NonAsciiDigitsAreRejected(string s)
     {
         Assert.IsFalse(SepFastFloat.TryParseDouble(s.AsSpan(), out _));
         Assert.IsFalse(SepFastFloat.TryParseSingle(s.AsSpan(), out _));
     }
     [TestMethod]
-    public void Utf16_ShortDigitRuns()
+    public void SepFastFloatTest_Utf16_ShortDigitRuns()
     {
         string[] suffixes = ["", "9", "98", "987", "9876", "e-2"];
         Span<char> buffer = stackalloc char[16];
@@ -443,7 +443,7 @@ public class SepFastFloatTest
         }
     }
     [TestMethod]
-    public void DigitRuns_AllByteValuesInEveryLane()
+    public void SepFastFloatTest_DigitRuns_AllByteValuesInEveryLane()
     {
         Span<byte> bytes = stackalloc byte[13];
         Span<char> chars = stackalloc char[13];
@@ -476,7 +476,7 @@ public class SepFastFloatTest
         }
     }
     [TestMethod]
-    public void IntegerDigitRuns_Boundaries()
+    public void SepFastFloatTest_IntegerDigitRuns_Boundaries()
     {
         const string digits = "123456789012345678901234";
         string[] suffixes = ["", ".5", "e-2", ".12345678e+2", "x", "e+"];
@@ -498,7 +498,7 @@ public class SepFastFloatTest
     [TestMethod]
     [DataRow("NaN")]
     [DataRow("-Infinity")]
-    public void SpecialValues_CanBeDeferredToTheCaller(string s)
+    public void SepFastFloatTest_SpecialValues_CanBeDeferredToTheCaller(string s)
     {
         Assert.IsFalse(SepFastFloat.TryParseDouble(s.AsSpan(), out _, allowSpecial: false));
         Assert.IsFalse(SepFastFloat.TryParseSingle(s.AsSpan(), out _, allowSpecial: false));
@@ -512,7 +512,7 @@ public class SepFastFloatTest
     [DataRow("\r\n1.000000059604644776")]
     [DataRow(" \tNaN")]
     [DataRow("\t-Infinity")]
-    public void LeadingWhitespace_BothEncodings(string s)
+    public void SepFastFloatTest_LeadingWhitespace_BothEncodings(string s)
     {
         var bytes = Encoding.UTF8.GetBytes(s);
         var expectedDouble = BitConverter.DoubleToInt64Bits(double.Parse(s, Styles, Invariant));
@@ -533,7 +533,7 @@ public class SepFastFloatTest
     [DataRow("\u00A01.5")]
     [DataRow("\u20031.5")]
     [DataRow(" \0")]
-    public void LeadingWhitespace_RejectsUnsupportedInput(string s)
+    public void SepFastFloatTest_LeadingWhitespace_RejectsUnsupportedInput(string s)
     {
         var bytes = Encoding.UTF8.GetBytes(s);
         Assert.IsFalse(SepFastFloat.TryParseDouble(bytes, out _, allowLeadingWhitespace: true));
@@ -547,7 +547,7 @@ public class SepFastFloatTest
     [DataRow("0000009007199254740993.00000000000000000001e+0", false)]
     [DataRow("900719925474099300000000000000000000e-20", true)]
     [DataRow("900719925474099300000000000000000001e-20", false)]
-    public void Double_LongHalfwaySuffixes(string s, bool expectedFast)
+    public void SepFastFloatTest_Double_LongHalfwaySuffixes(string s, bool expectedFast)
     {
         var bytes = Encoding.UTF8.GetBytes(s);
         var expected = BitConverter.DoubleToInt64Bits(double.Parse(s, Styles, Invariant));
@@ -563,7 +563,7 @@ public class SepFastFloatTest
     [DataRow("16777217.00000000000000000000", true)]
     [DataRow("16777217.00000000000000000001", false)]
     [DataRow("0000016777217.00000000000000000001e+0", false)]
-    public void Single_LongHalfwaySuffixes(string s, bool expectedFast)
+    public void SepFastFloatTest_Single_LongHalfwaySuffixes(string s, bool expectedFast)
     {
         var bytes = Encoding.UTF8.GetBytes(s);
         var expected = BitConverter.SingleToInt32Bits(float.Parse(s, Styles, Invariant));
@@ -596,7 +596,7 @@ public class SepFastFloatTest
     [DataRow("1.00000000000000011102230246251565404236316680908203125", 0x3FF0000000000000L)]
     [DataRow("0.1", 0x3FB999999999999AL)]
     [DataRow("-12.5", unchecked((long)0xC029000000000000UL))]
-    public void Double_KnownBitPatterns(string s, long expectedBits)
+    public void SepFastFloatTest_Double_KnownBitPatterns(string s, long expectedBits)
     {
         ArgumentNullException.ThrowIfNull(s);
         var utf8 = Encoding.UTF8.GetBytes(s);
@@ -633,7 +633,7 @@ public class SepFastFloatTest
     [DataRow("1.00000017881393432617187500", 0x3F800002)] // 1 + 3 * 2^-24 is a tie: rounds to even
     [DataRow("1.000000059604644775", 0x3F800000)] // just below the tie
     [DataRow("1.000000059604644776", 0x3F800001)] // just above the tie
-    public void Single_KnownBitPatterns(string s, int expectedBits)
+    public void SepFastFloatTest_Single_KnownBitPatterns(string s, int expectedBits)
     {
         ArgumentNullException.ThrowIfNull(s);
         var utf8 = Encoding.UTF8.GetBytes(s);
@@ -685,7 +685,7 @@ public class SepFastFloatTest
     [DataRow(".25")]
     [DataRow("25.")]
     [DataRow("+7")]
-    public void CommonInputs_AreHandledWithoutFallback(string s)
+    public void SepFastFloatTest_CommonInputs_AreHandledWithoutFallback(string s)
     {
         var utf8 = Encoding.UTF8.GetBytes(s);
         Assert.IsTrue(SepFastFloat.TryParseDouble(utf8, out var d), $"TryParseDouble fell back for \"{s}\"");
@@ -694,7 +694,7 @@ public class SepFastFloatTest
         Assert.AreEqual(BitConverter.SingleToInt32Bits(float.Parse(utf8, Styles, Invariant)), BitConverter.SingleToInt32Bits(f));
     }
     [TestMethod]
-    public void LongMantissas()
+    public void SepFastFloatTest_LongMantissas()
     {
         var failures = new Failures();
         var rng = new Random(800);
@@ -755,7 +755,7 @@ public class SepFastFloatTest
     [TestMethod]
     [DataRow(800)]
     [DataRow(1200)]
-    public void LongMantissas_RoundCorrectlyBeyondDotNet8DigitLimit(int zeroCount)
+    public void SepFastFloatTest_LongMantissas_RoundCorrectlyBeyondDotNet8DigitLimit(int zeroCount)
     {
         // .NET 8's double.Parse returns zero for these values; csFastFloat and later runtimes return 1e-300.
         var s = "1" + new string('0', zeroCount) + "e-" + (zeroCount + 300);
@@ -766,7 +766,7 @@ public class SepFastFloatTest
         Assert.AreEqual(expected, BitConverter.DoubleToInt64Bits(utf16));
     }
     [TestMethod]
-    public void PowersOfTen()
+    public void SepFastFloatTest_PowersOfTen()
     {
         var failures = new Failures();
         for (var k = -360; k <= 360; k++)
@@ -794,7 +794,7 @@ public class SepFastFloatTest
     [DataRow(2)]
     [DataRow(3)]
     [DataRow(4)]
-    public void Double_RandomBitPatterns_FormattedRoundTrip(int seed)
+    public void SepFastFloatTest_Double_RandomBitPatterns_FormattedRoundTrip(int seed)
     {
         // 4 seeds x 500,000 random doubles, each formatted with R, G17, E16 and (for moderate magnitudes) one of the
         // fixed formats: about 7 million parses.
@@ -821,7 +821,7 @@ public class SepFastFloatTest
     [TestMethod]
     [DataRow(11)]
     [DataRow(12)]
-    public void Double_RandomTypicalValues(int seed)
+    public void SepFastFloatTest_Double_RandomTypicalValues(int seed)
     {
         // Values as they appear in CSV files: modest magnitudes, a few decimals, assorted formats.
         var failures = new Failures();
@@ -842,7 +842,7 @@ public class SepFastFloatTest
     [TestMethod]
     [DataRow(21)]
     [DataRow(22)]
-    public void Double_RandomDigitStrings(int seed)
+    public void SepFastFloatTest_Double_RandomDigitStrings(int seed)
     {
         var failures = new Failures();
         RunParallel(seed, 500_000, failures, (rng, f) =>
@@ -855,7 +855,7 @@ public class SepFastFloatTest
     }
     [TestMethod]
     [DataRow(31)]
-    public void Double_RandomMutations(int seed)
+    public void SepFastFloatTest_Double_RandomMutations(int seed)
     {
         // Valid numbers with one character inserted, replaced or deleted: the syntax oracle decides what is valid.
         var failures = new Failures();
@@ -870,7 +870,7 @@ public class SepFastFloatTest
         failures.AssertNone(TestContext);
     }
     [TestMethod]
-    public void Double_NearPowersOfTwo()
+    public void SepFastFloatTest_Double_NearPowersOfTwo()
     {
         var failures = new Failures();
         Parallel.For(-1074, 1024, static () => new Failures(), (k, _, local) =>
@@ -903,7 +903,7 @@ public class SepFastFloatTest
     [TestMethod]
     [DataRow(41)]
     [DataRow(42)]
-    public void Double_NearHalfwayPoints(int seed)
+    public void SepFastFloatTest_Double_NearHalfwayPoints(int seed)
     {
         var failures = new Failures();
         RunParallel(seed, 12_000, failures, (rng, f) =>
@@ -919,7 +919,7 @@ public class SepFastFloatTest
         failures.AssertNone(TestContext);
     }
     [TestMethod]
-    public void Double_ExactTiesRoundToEven()
+    public void SepFastFloatTest_Double_ExactTiesRoundToEven()
     {
         // Ties w * 10^q with w < 10^19 exist only for small |q|; build them from (2m + 1) * 2^(e - 1).
         var failures = new Failures();
@@ -964,7 +964,7 @@ public class SepFastFloatTest
     [TestMethod]
     [DataRow(101)]
     [DataRow(102)]
-    public void Single_RandomBitPatterns_FormattedRoundTrip(int seed)
+    public void SepFastFloatTest_Single_RandomBitPatterns_FormattedRoundTrip(int seed)
     {
         var failures = new Failures();
         RunParallel(seed, 200_000, failures, (rng, f) =>
@@ -993,7 +993,7 @@ public class SepFastFloatTest
         failures.AssertNone(TestContext);
     }
     [TestMethod]
-    public void Single_StridedSweepOfAllBitPatterns()
+    public void SepFastFloatTest_Single_StridedSweepOfAllBitPatterns()
     {
         // Every 997th float bit pattern (about 4.3 million values) formatted shortest and with 9 digits.
         var failures = new Failures();
@@ -1018,7 +1018,7 @@ public class SepFastFloatTest
     }
     [TestMethod]
     [DataRow(111)]
-    public void Single_RandomTypicalValues(int seed)
+    public void SepFastFloatTest_Single_RandomTypicalValues(int seed)
     {
         var failures = new Failures();
         RunParallel(seed, 300_000, failures, (rng, f) =>
@@ -1039,7 +1039,7 @@ public class SepFastFloatTest
     [TestMethod]
     [DataRow(121)]
     [DataRow(122)]
-    public void Single_RandomDigitStrings(int seed)
+    public void SepFastFloatTest_Single_RandomDigitStrings(int seed)
     {
         var failures = new Failures();
         RunParallel(seed, 500_000, failures, (rng, f) =>
@@ -1051,7 +1051,7 @@ public class SepFastFloatTest
         failures.AssertNone(TestContext);
     }
     [TestMethod]
-    public void Single_NearPowersOfTwo()
+    public void SepFastFloatTest_Single_NearPowersOfTwo()
     {
         var failures = new Failures();
         Parallel.For(-149, 128, static () => new Failures(), (k, _, local) =>
@@ -1083,7 +1083,7 @@ public class SepFastFloatTest
     }
     [TestMethod]
     [DataRow(141)]
-    public void Single_NearHalfwayPoints(int seed)
+    public void SepFastFloatTest_Single_NearHalfwayPoints(int seed)
     {
         var failures = new Failures();
         RunParallel(seed, 40_000, failures, (rng, f) =>
@@ -1094,7 +1094,7 @@ public class SepFastFloatTest
         failures.AssertNone(TestContext);
     }
     [TestMethod]
-    public void Single_ExactTiesRoundToEven()
+    public void SepFastFloatTest_Single_ExactTiesRoundToEven()
     {
         var failures = new Failures();
         var rng = new Random(151);
@@ -1139,7 +1139,7 @@ public class SepFastFloatTest
     // ------------------------------------------------------------------------------------------------------------
 
     [TestMethod]
-    public void FailureStatistics_MergeCountsAndBoundMessages()
+    public void SepFastFloatTest_FailureStatistics_MergeCountsAndBoundMessages()
     {
         var aggregate = new Failures();
         Parallel.For(0, 32, chunk =>
@@ -1586,9 +1586,4 @@ public class SepFastFloatTest
         }
     }
     static readonly int[] MidpointDigitLengths = [15, 16, 17, 18, 19, 20, 21, 25, 30];
-}
-public sealed class SepFastFloatTheoryData<T> : List<object[]>
-    where T : notnull
-{
-    public void Add(T value) => base.Add([value]);
 }

@@ -475,9 +475,11 @@ static partial class SepFastFloat
     {
         var negative = false;
         ref var p = ref MemoryMarshal.GetReference(s);
-        if (s.Length != 0 && (CodeUnit(ref p, 0) == '-' || CodeUnit(ref p, 0) == '+'))
+        // TryParse only reaches here after validating a non-empty span.
+        var sign = CodeUnit(ref p, 0);
+        if (sign == '-' || sign == '+')
         {
-            negative = CodeUnit(ref p, 0) == '-';
+            negative = sign == '-';
             s = s.Slice(1);
         }
         if (EqualsAsciiIgnoreCase(s, "Infinity"u8))

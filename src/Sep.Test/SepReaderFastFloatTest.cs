@@ -29,7 +29,7 @@ public class SepReaderFastFloatTest
     [DataRow("1e")]
     [DataRow("1.2x")]
     [DataRow("１")]
-    public void InvariantCulture_MatchesBcl(string text)
+    public void SepReaderFastFloatTest_InvariantCulture_MatchesBcl(string text)
     {
         AssertReaderMatchesBcl(text, CultureInfo.InvariantCulture, disableFastFloat: false, '.');
         AssertReaderMatchesBcl(text, CultureInfo.InvariantCulture, disableFastFloat: true, '\0');
@@ -41,7 +41,7 @@ public class SepReaderFastFloatTest
     [DataRow("de-DE", "1.2")]
     [DataRow("en-US", "123.456789")]
     [DataRow("en-US", "1,234,567.89")]
-    public void ReadOnlyCulture_MatchesBcl(string cultureName, string text)
+    public void SepReaderFastFloatTest_ReadOnlyCulture_MatchesBcl(string cultureName, string text)
     {
         var culture = CultureInfo.GetCultureInfo(cultureName);
         AssertReaderMatchesBcl(text, culture, disableFastFloat: false, culture.NumberFormat.NumberDecimalSeparator[0]);
@@ -55,7 +55,7 @@ public class SepReaderFastFloatTest
     [DataRow("en-US", "9,007,199,254,740,993.0000000000000000000000000000000001")]
     [DataRow("de-DE", "1.234.567,89")]
     [DataRow("de-DE", "1.234,5e-2")]
-    public void GroupedNumbers_MatchBcl(string cultureName, string text)
+    public void SepReaderFastFloatTest_GroupedNumbers_MatchBcl(string cultureName, string text)
     {
         var culture = CultureInfo.GetCultureInfo(cultureName);
         Assert.IsTrue(double.TryParse(text, culture, out _), text);
@@ -64,7 +64,7 @@ public class SepReaderFastFloatTest
         AssertReaderMatchesBcl(text, culture, disableFastFloat: true, '\0');
     }
     [TestMethod]
-    public void GroupedNumbers_LongMantissas_MatchBcl()
+    public void SepReaderFastFloatTest_GroupedNumbers_LongMantissas_MatchBcl()
     {
         foreach (var text in new[] { "1," + new string('0', 800) + "e-1100", "9," + new string('9', 800) + "e-800" })
         {
@@ -75,7 +75,7 @@ public class SepReaderFastFloatTest
         }
     }
     [TestMethod]
-    public void GroupedNumbers_WhitespaceAndLongBoundaries_MatchBcl()
+    public void SepReaderFastFloatTest_GroupedNumbers_WhitespaceAndLongBoundaries_MatchBcl()
     {
         foreach (var group in new[] { " ", "\t", "\u00A0", "\u202F" })
         {
@@ -100,7 +100,7 @@ public class SepReaderFastFloatTest
     [DataRow("fr-FR")]
     [DataRow("de-CH")]
     [DataRow("ar-EG")]
-    public void GroupedNumbers_FormattedSpecificCultures(string cultureName)
+    public void SepReaderFastFloatTest_GroupedNumbers_FormattedSpecificCultures(string cultureName)
     {
         var culture = CultureInfo.GetCultureInfo(cultureName);
         foreach (var value in new[] { 1234567.89, -1234567.89, 9007199254740991.0 })
@@ -116,7 +116,7 @@ public class SepReaderFastFloatTest
     [DataRow("__", "1__234__567.89")]
     [DataRow("e", "1e2")]
     [DataRow("1", "1123.5")]
-    public void GroupedNumbers_CustomSeparators(string groupSeparator, string text)
+    public void SepReaderFastFloatTest_GroupedNumbers_CustomSeparators(string groupSeparator, string text)
     {
         var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
         culture.NumberFormat.NumberGroupSeparator = groupSeparator;
@@ -127,7 +127,7 @@ public class SepReaderFastFloatTest
         AssertReaderMatchesBcl(text, culture, disableFastFloat: true, '\0');
     }
     [TestMethod]
-    public void GroupSeparators_AtEveryPosition_MatchBcl()
+    public void SepReaderFastFloatTest_GroupSeparators_AtEveryPosition_MatchBcl()
     {
         foreach (var (group, point) in new[] { (",", "."), (".", ","), ("__", "."), ("e", "."), ("1", "."), ("\u00A0", ","), ("\u202F", ",") })
         {
@@ -150,7 +150,7 @@ public class SepReaderFastFloatTest
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void GroupedNumbers_ColumnSelections(bool disableFastFloat)
+    public void SepReaderFastFloatTest_GroupedNumbers_ColumnSelections(bool disableFastFloat)
     {
         const string text = "A|B|C\n1,234.5|-12,345.25|invalid\n";
         using var reader = new Sep('|').Reader(o => o with
@@ -171,7 +171,7 @@ public class SepReaderFastFloatTest
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void GroupedNumbers_QuotedCsvFields(bool disableFastFloat)
+    public void SepReaderFastFloatTest_GroupedNumbers_QuotedCsvFields(bool disableFastFloat)
     {
         const string text = "A,B\n\"1,234.5\",x\n";
         using var reader = new Sep(',').Reader(o => o with
@@ -189,7 +189,7 @@ public class SepReaderFastFloatTest
         Assert.AreEqual(1234.5f, col.TryParse<float>());
     }
     [TestMethod]
-    public void CustomReadOnlyCultures_MatchBcl()
+    public void SepReaderFastFloatTest_CustomReadOnlyCultures_MatchBcl()
     {
         var comma = (CultureInfo)CultureInfo.InvariantCulture.Clone();
         comma.NumberFormat.NumberDecimalSeparator = ",";
@@ -253,7 +253,7 @@ public class SepReaderFastFloatTest
         AssertReaderMatchesBcl("NaN", special, false, '.');
     }
     [TestMethod]
-    public void SpecificCultures_MatchBcl()
+    public void SepReaderFastFloatTest_SpecificCultures_MatchBcl()
     {
         double[] values = [0.125, -1.23456789012345, 1e-14, double.MaxValue, -0.0];
         foreach (var culture in CultureInfo.GetCultures(CultureTypes.SpecificCultures))
@@ -270,7 +270,7 @@ public class SepReaderFastFloatTest
         }
     }
     [TestMethod]
-    public void MutableCulture_UsesCurrentFormattingAfterReaderCreation()
+    public void SepReaderFastFloatTest_MutableCulture_UsesCurrentFormattingAfterReaderCreation()
     {
         var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
         using var reader = CreateReader("1,5", culture, disableFastFloat: false);
@@ -294,7 +294,7 @@ public class SepReaderFastFloatTest
         Assert.AreEqual(15.0f, reader.Current[0].TryParse<float>());
     }
     [TestMethod]
-    public void NullCulture_UsesCurrentCultureAtParseTime()
+    public void SepReaderFastFloatTest_NullCulture_UsesCurrentCultureAtParseTime()
     {
         var previous = CultureInfo.CurrentCulture;
         try
@@ -321,7 +321,7 @@ public class SepReaderFastFloatTest
         }
     }
     [TestMethod]
-    public void LongMantissa_PreservesCorrectValueOnDotNet8()
+    public void SepReaderFastFloatTest_LongMantissa_PreservesCorrectValueOnDotNet8()
     {
         var text = "1" + new string('0', 800) + "e-1100";
         using var reader = CreateReader(text, CultureInfo.InvariantCulture, disableFastFloat: false);
@@ -333,7 +333,7 @@ public class SepReaderFastFloatTest
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void ParallelEnumerate_PreservesFastFloatSetting(bool disabled)
+    public void SepReaderFastFloatTest_ParallelEnumerate_PreservesFastFloatSetting(bool disabled)
     {
         const int count = 1000;
         var text = "A|B\n" + string.Concat(Enumerable.Repeat("1.25|x\n", count));
@@ -345,7 +345,7 @@ public class SepReaderFastFloatTest
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void GroupedNumbers_ParallelEnumerate(bool disableFastFloat)
+    public void SepReaderFastFloatTest_GroupedNumbers_ParallelEnumerate(bool disableFastFloat)
     {
         const int count = 1000;
         var text = "A|B\n" + string.Concat(Enumerable.Repeat("1,234.5|-12,345.25\n", count));

@@ -83,6 +83,34 @@ static partial class SepParseMask
         return ref Add(ref colEndsRef, count);
     }
 
+    // https://lemire.me/blog/2022/05/10/faster-bitset-decoding-using-intel-avx-512/
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static ref int ParseSeparatorsMaskCompressed(
+        Vector512<byte> separators, nuint mask, int charsIndex, ref int colEndsRef)
+    {
+        var compressed = Avx512Vbmi2.Compress(Vector512<byte>.Zero, separators, Vector512<byte>.Indices);
+        var count = BitOperations.PopCount(mask);
+        var origin = Vector512.Create(charsIndex);
+        (Avx512F.ConvertToVector512Int32(compressed.GetLower().GetLower()) + origin)
+            .StoreUnsafe(ref Add(ref colEndsRef, 1));
+        if (count > 16)
+        {
+            (Avx512F.ConvertToVector512Int32(Avx512F.ExtractVector128(compressed, 1)) + origin)
+                .StoreUnsafe(ref Add(ref colEndsRef, 1 + 16));
+            if (count > 32)
+            {
+                (Avx512F.ConvertToVector512Int32(Avx512F.ExtractVector128(compressed, 2)) + origin)
+                    .StoreUnsafe(ref Add(ref colEndsRef, 1 + 32));
+                if (count > 48)
+                {
+                    (Avx512F.ConvertToVector512Int32(Avx512F.ExtractVector128(compressed, 3)) + origin)
+                        .StoreUnsafe(ref Add(ref colEndsRef, 1 + 48));
+                }
+            }
+        }
+        return ref Add(ref colEndsRef, count);
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static unsafe ref int ParseSeparatorsMaskVbmi2(nuint mask, int count, int charsIndex, ref int colEndsRef)
     {
@@ -90,7 +118,7 @@ static partial class SepParseMask
         var byteIndices = Vector512.Create(0x0000000000000000UL, 0x0101010101010101UL,
             0x0202020202020202UL, 0x0303030303030303UL, 0x0404040404040404UL,
             0x0505050505050505UL, 0x0606060606060606UL, 0x0707070707070707UL).AsByte();
-        var bits = Vector512.Shuffle(Vector512.Create((ulong)mask).AsByte(), byteIndices);
+        var bits = Avx512BW.Shuffle(Vector512.Create((ulong)mask).AsByte(), byteIndices);
         var selected = ~Vector512.Equals(bits & Vector512.Create(0x8040201008040201UL).AsByte(), Vector512<byte>.Zero);
         var packed = Avx512Vbmi2.Compress(Vector512<byte>.Zero, selected, Vector512<byte>.Indices);
         var origin = Vector512.Create(charsIndex);

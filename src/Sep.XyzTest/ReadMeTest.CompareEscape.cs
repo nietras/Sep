@@ -88,7 +88,7 @@ public partial class ReadMeTest
 
         var text = sb.ToString();
         Trace.WriteLine(text);
-#if NET9_0
+#if NET11_0
         // Only write to file on latest version to avoid multiple accesses
         File.WriteAllText("../../../CompareEscape.md", text, Encoding.UTF8);
 #endif

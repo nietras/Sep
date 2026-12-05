@@ -1406,7 +1406,8 @@ public class SepFastFloatTest
     {
         var buffer = padded ??= new byte[1024];
         if (buffer.Length < s.Length + 32) { padded = buffer = new byte[s.Length + 32]; }
-        buffer.AsSpan(0, s.Length + 32).Fill((byte)'9');
+        buffer.AsSpan(0, 16).Fill((byte)'9');
+        buffer.AsSpan(16 + s.Length, 16).Fill((byte)'9');
         s.CopyTo(buffer.AsSpan(16));
 
         return buffer.AsSpan(16, s.Length);
@@ -1415,7 +1416,8 @@ public class SepFastFloatTest
     {
         var buffer = paddedChars ??= new char[1024];
         if (buffer.Length < s.Length + 32) { paddedChars = buffer = new char[s.Length + 32]; }
-        buffer.AsSpan(0, s.Length + 32).Fill('9');
+        buffer.AsSpan(0, 16).Fill('9');
+        buffer.AsSpan(16 + s.Length, 16).Fill('9');
         s.CopyTo(buffer.AsSpan(16));
         return buffer.AsSpan(16, s.Length);
     }

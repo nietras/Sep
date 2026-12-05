@@ -80,7 +80,7 @@ static partial class SepFastFloat
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseInfinityAlias<TChar, T>(ReadOnlySpan<TChar> s, out T value)
         where TChar : unmanaged
-        where T : struct
+        where T : unmanaged
     {
         if (s.IsEmpty)
         {
@@ -99,7 +99,7 @@ static partial class SepFastFloat
     static bool TryParse<TChar, T>(ReadOnlySpan<TChar> s, out T value, char decimalSeparator,
         bool allowSpecial, bool allowLeadingWhitespace, bool allowInfinityAlias)
         where TChar : unmanaged
-        where T : struct
+        where T : unmanaged
     {
         ref var p = ref MemoryMarshal.GetReference(s);
         nint len = s.Length;
@@ -206,7 +206,7 @@ static partial class SepFastFloat
             ref var pow10 = ref MemoryMarshal.GetReference(DoublePowersOfTen);
             if (q < 0) { d /= Unsafe.Add(ref pow10, (nint)(-q)); }
             else { d *= Unsafe.Add(ref pow10, (nint)q); }
-            if (typeof(T) == typeof(double))
+            if (Unsafe.SizeOf<T>() == sizeof(double))
             {
                 value = Unsafe.BitCast<double, T>(negative ? -d : d);
 
@@ -223,7 +223,7 @@ static partial class SepFastFloat
                 return true;
             }
         }
-        return Finish(typeof(T) == typeof(double) ? ComputeDouble(q, w) : ComputeSingle(q, w), negative, out value);
+        return Finish(Unsafe.SizeOf<T>() == sizeof(double) ? ComputeDouble(q, w) : ComputeSingle(q, w), negative, out value);
 
     Invalid:
         value = default;
@@ -236,14 +236,14 @@ static partial class SepFastFloat
     [MethodImpl(MethodImplOptions.NoInlining)]
     internal static bool TryParseGrouped<TChar, T>(ReadOnlySpan<TChar> s, char decimalSeparator, char groupSeparator, out T value)
         where TChar : unmanaged
-        where T : struct
+        where T : unmanaged
     {
         ref var p = ref MemoryMarshal.GetReference(s);
         nint len = s.Length;
         nint i = 0;
         if (groupSeparator == '\0' || groupSeparator == decimalSeparator ||
             groupSeparator is '+' or '-' or 'e' or 'E' || (uint)(groupSeparator - '0') <= 9 ||
-            (typeof(TChar) == typeof(byte) && groupSeparator > 0x7F))
+            (Unsafe.SizeOf<TChar>() == sizeof(byte) && groupSeparator > 0x7F))
         {
             goto Invalid;
         }
@@ -318,7 +318,7 @@ static partial class SepFastFloat
             while (i < len);
             q += negativeExponent ? -e : e;
         }
-        return Finish(typeof(T) == typeof(double) ? ComputeDouble(q, w) : ComputeSingle(q, w), negative, out value);
+        return Finish(Unsafe.SizeOf<T>() == sizeof(double) ? ComputeDouble(q, w) : ComputeSingle(q, w), negative, out value);
 
     Invalid:
         value = default;
@@ -328,14 +328,14 @@ static partial class SepFastFloat
     static uint CodeUnit<TChar>(ref TChar p, nint i) where TChar : unmanaged
     {
         ref var c = ref Unsafe.Add(ref p, i);
-        return typeof(TChar) == typeof(byte) ? Unsafe.As<TChar, byte>(ref c) : Unsafe.As<TChar, char>(ref c);
+        return Unsafe.SizeOf<TChar>() == sizeof(byte) ? Unsafe.As<TChar, byte>(ref c) : Unsafe.As<TChar, char>(ref c);
     }
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static bool IsAsciiWhitespace(uint c) => c == ' ' || c - '\t' <= '\r' - '\t';
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static nint ParseDigitRun<TChar>(ref TChar p, nint i, nint len, ref ulong m) where TChar : unmanaged =>
-        typeof(TChar) == typeof(byte)
+        Unsafe.SizeOf<TChar>() == sizeof(byte)
             ? ParseDigitRun(ref Unsafe.As<TChar, byte>(ref p), i, len, ref m)
             : ParseDigitRun(ref Unsafe.As<TChar, char>(ref p), i, len, ref m);
 
@@ -417,9 +417,9 @@ static partial class SepFastFloat
     }
     /// <summary>Applies the sign to the unsigned IEEE bits of the result.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    static bool Finish<T>(ulong bits, bool negative, out T value) where T : struct
+    static bool Finish<T>(ulong bits, bool negative, out T value) where T : unmanaged
     {
-        if (typeof(T) == typeof(double))
+        if (Unsafe.SizeOf<T>() == sizeof(double))
         {
             if (negative) { bits |= 1UL << 63; }
             value = Unsafe.BitCast<ulong, T>(bits);
@@ -440,7 +440,7 @@ static partial class SepFastFloat
     static bool TryParseLong<TChar, T>(ReadOnlySpan<TChar> s, nint start, nint digits, long q,
         char decimalSeparator, bool negative, out T value)
         where TChar : unmanaged
-        where T : struct
+        where T : unmanaged
     {
         ref var p = ref MemoryMarshal.GetReference(s);
         var i = start;
@@ -469,9 +469,9 @@ static partial class SepFastFloat
             }
         }
         q += significant - taken;
-        var bits = typeof(T) == typeof(double) ? ComputeDouble(q, w) : ComputeSingle(q, w);
+        var bits = Unsafe.SizeOf<T>() == sizeof(double) ? ComputeDouble(q, w) : ComputeSingle(q, w);
         if (significant > taken &&
-            bits != (typeof(T) == typeof(double) ? ComputeDouble(q, w + 1) : ComputeSingle(q, w + 1)))
+            bits != (Unsafe.SizeOf<T>() == sizeof(double) ? ComputeDouble(q, w + 1) : ComputeSingle(q, w + 1)))
         {
             for (; i < s.Length; i++)
             {
@@ -494,7 +494,7 @@ static partial class SepFastFloat
     static bool TryParseSpecial<TChar, T>(ReadOnlySpan<TChar> s, out T value,
         bool allowSpecial, bool allowInfinityAlias)
         where TChar : unmanaged
-        where T : struct
+        where T : unmanaged
     {
         var negative = false;
         ref var p = ref MemoryMarshal.GetReference(s);
@@ -507,7 +507,7 @@ static partial class SepFastFloat
         }
         if (allowSpecial && EqualsAsciiIgnoreCase(s, "Infinity"u8))
         {
-            value = typeof(T) == typeof(double)
+            value = Unsafe.SizeOf<T>() == sizeof(double)
                 ? Unsafe.BitCast<double, T>(negative ? double.NegativeInfinity : double.PositiveInfinity)
                 : Unsafe.BitCast<float, T>(negative ? float.NegativeInfinity : float.PositiveInfinity);
 
@@ -515,13 +515,13 @@ static partial class SepFastFloat
         }
         if (allowSpecial && EqualsAsciiIgnoreCase(s, "NaN"u8))
         {
-            value = typeof(T) == typeof(double) ? Unsafe.BitCast<double, T>(double.NaN) : Unsafe.BitCast<float, T>(float.NaN);
+            value = Unsafe.SizeOf<T>() == sizeof(double) ? Unsafe.BitCast<double, T>(double.NaN) : Unsafe.BitCast<float, T>(float.NaN);
 
             return true;
         }
         if (allowInfinityAlias && EqualsAsciiIgnoreCase(s, "inf"u8))
         {
-            return Finish(typeof(T) == typeof(double) ? DoubleInfinityBits : SingleInfinityBits,
+            return Finish(Unsafe.SizeOf<T>() == sizeof(double) ? DoubleInfinityBits : SingleInfinityBits,
                 negative, out value);
         }
         value = default;

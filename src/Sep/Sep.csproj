@@ -56,8 +56,4 @@
     </AssemblyAttribute>
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="csFastFloat" Version="4.1.6" />
-  </ItemGroup>
-
 </Project>

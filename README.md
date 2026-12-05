@@ -44,9 +44,10 @@ enable this see [SepReaderOptions](#sepreaderoptions) and
 
 **🚀 Fast** - blazing fast with both architecture specific and cross-platform
 SIMD vectorized parsing incl. 64/128/256/512-bit paths e.g. AVX2, AVX-512 (.NET
-8.0+), NEON. Uses [csFastFloat](https://github.com/CarlVerret/csFastFloat) for
-fast parsing of floating points. See [detailed
-benchmarks](#comparison-benchmarks) for cross-platform results.
+8.0+), NEON. Uses a built-in fast floating point parser derived from
+[fast_float](https://github.com/fastfloat/fast_float) and
+[csFastFloat](https://github.com/CarlVerret/csFastFloat), with .NET fallbacks.
+See [detailed benchmarks](#comparison-benchmarks) for cross-platform results.
 
 **🌪️ Multi-threaded** - highly efficient parallel CSV
 parsing, see [ParallelEnumerate](#parallelenumerate-and-enumerate) and
@@ -102,7 +103,7 @@ foreach (var readRow in reader)           // Read one row at a time
     var a = readRow["A"].Span;            // Column as ReadOnlySpan<char>
     var b = readRow[idx].ToString();      // Column to string (might be pooled)
     var c = readRow["C"].Parse<int>();    // Parse any T : ISpanParsable<T>
-    var d = readRow["D"].Parse<float>();  // Parse float/double fast via csFastFloat
+    var d = readRow["D"].Parse<float>();  // Parse float/double fast
     var s = readRow[nms].Parse<double>(); // Parse multiple columns as Span<T>
                                           // - Sep handles array allocation and reuse
     foreach (ref var v in s) { v *= 10; }
@@ -329,8 +330,8 @@ public IEqualityComparer<string> ColNameComparer { get; init; } = SepDefaults.Co
 /// </summary>
 public SepCreateToString CreateToString { get; init; } = SepToString.Direct;
 /// <summary>
-/// Disables using [csFastFloat](https://github.com/CarlVerret/csFastFloat)
-/// for parsing `float` and `double`.
+/// Disables the built-in fast parser for `float` and `double`.
+/// Unsupported input or cultures are always parsed by .NET.
 /// </summary>
 public bool DisableFastFloat { get; init; } = false;
 /// <summary>
@@ -381,6 +382,10 @@ public SepTrim Trim { get; init; } = SepTrim.None;
 /// </summary>
 public bool AsyncContinueOnCapturedContext { get; init; } = false;
 ```
+
+For `float` and `double`, Sep uses a built-in fast parser for supported inputs
+and otherwise falls back to .NET parsing. If a group separator is also the CSV
+separator, quote the field and enable [Unescape](#unescaping).
 
 #### Unescaping
 While great care has been taken to ensure Sep unescaping of quotes is both
@@ -1912,14 +1917,14 @@ approaches.
 
 As can be seen below, the actual low level parsing of the separated values is a
 tiny part of the total runtime for Sep for which the runtime is dominated by
-parsing the floating points. Sep uses
-[csFastFloat](https://github.com/CarlVerret/csFastFloat) for an integrated fast
+parsing the floating points. When these results were measured, Sep used
+[csFastFloat](https://github.com/CarlVerret/csFastFloat) and was **>2x faster
+than Sylvan** for example. The results do not measure Sep's current built-in
 floating point parser. If using Sylvan one may consider using csFastFloat if
 that is an option.
 
-In these benchmarks, CsvHelper accesses columns as strings, which requires an
-allocation for each column (ReadLine by definition always allocates a string
-per column).
+CsvHelper accesses columns as UTF-8 spans. ReadLine by definition allocates a
+string per column.
 
 Note that `ParallelEnumerate` provides significant speedup over single-threaded
 parsing even though the source is only about 20 MB. This underlines how

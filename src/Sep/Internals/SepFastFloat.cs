@@ -55,27 +55,28 @@ static partial class SepFastFloat
         1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
     ];
 
-    static ReadOnlySpan<ulong> UInt64PowersOfTen => [1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000];
+    static ReadOnlySpan<ulong> UInt64PowersOfTen =>
+        [1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseDouble(ReadOnlySpan<byte> s, out double value, char decimalSeparator = '.',
         bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
-        TryParse<byte, double>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+        TryParse(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseDouble(ReadOnlySpan<char> s, out double value, char decimalSeparator = '.',
         bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
-        TryParse<char, double>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+        TryParse(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseSingle(ReadOnlySpan<byte> s, out float value, char decimalSeparator = '.',
         bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
-        TryParse<byte, float>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+        TryParse(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseSingle(ReadOnlySpan<char> s, out float value, char decimalSeparator = '.',
         bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
-        TryParse<char, float>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+        TryParse(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseInfinityAlias<TChar, T>(ReadOnlySpan<TChar> s, out T value)
@@ -106,7 +107,7 @@ static partial class SepFastFloat
         if (len == 0) { goto Invalid; }
         nint i = 0;
         var negative = false;
-        uint c = CodeUnit(ref p, i);
+        var c = CodeUnit(ref p, i);
         if (allowLeadingWhitespace && IsAsciiWhitespace(c))
         {
             allowInfinityAlias = false;
@@ -209,7 +210,6 @@ static partial class SepFastFloat
             if (Unsafe.SizeOf<T>() == sizeof(double))
             {
                 value = Unsafe.BitCast<double, T>(negative ? -d : d);
-
                 return true;
             }
             // For float, rounding the double again gives the correctly rounded float unless the double landed
@@ -223,7 +223,9 @@ static partial class SepFastFloat
                 return true;
             }
         }
-        return Finish(Unsafe.SizeOf<T>() == sizeof(double) ? ComputeDouble(q, w) : ComputeSingle(q, w), negative, out value);
+        return Finish(Unsafe.SizeOf<T>() == sizeof(double)
+            ? ComputeDouble(q, w)
+            : ComputeSingle(q, w), negative, out value);
 
     Invalid:
         value = default;
@@ -234,7 +236,8 @@ static partial class SepFastFloat
     /// and other grouping syntax are left to the BCL.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    internal static bool TryParseGrouped<TChar, T>(ReadOnlySpan<TChar> s, char decimalSeparator, char groupSeparator, out T value)
+    internal static bool TryParseGrouped<TChar, T>(
+        ReadOnlySpan<TChar> s, char decimalSeparator, char groupSeparator, out T value)
         where TChar : unmanaged
         where T : unmanaged
     {
@@ -318,7 +321,9 @@ static partial class SepFastFloat
             while (i < len);
             q += negativeExponent ? -e : e;
         }
-        return Finish(Unsafe.SizeOf<T>() == sizeof(double) ? ComputeDouble(q, w) : ComputeSingle(q, w), negative, out value);
+        return Finish(Unsafe.SizeOf<T>() == sizeof(double)
+            ? ComputeDouble(q, w)
+            : ComputeSingle(q, w), negative, out value);
 
     Invalid:
         value = default;
@@ -328,7 +333,8 @@ static partial class SepFastFloat
     static uint CodeUnit<TChar>(ref TChar p, nint i) where TChar : unmanaged
     {
         ref var c = ref Unsafe.Add(ref p, i);
-        return Unsafe.SizeOf<TChar>() == sizeof(byte) ? Unsafe.As<TChar, byte>(ref c) : Unsafe.As<TChar, char>(ref c);
+        return Unsafe.SizeOf<TChar>() == sizeof(byte)
+            ? Unsafe.As<TChar, byte>(ref c) : Unsafe.As<TChar, char>(ref c);
     }
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static bool IsAsciiWhitespace(uint c) => c == ' ' || c - '\t' <= '\r' - '\t';
@@ -403,7 +409,6 @@ static partial class SepFastFloat
     static ulong ReadEightBytes(ref byte p)
     {
         var v = Unsafe.ReadUnaligned<ulong>(ref p);
-
         return BitConverter.IsLittleEndian ? v : BinaryPrimitives.ReverseEndianness(v);
     }
     /// <summary>Converts eight digit values (0..9, first digit in the lowest byte) to their value (credit: aqrit).</summary>
@@ -515,7 +520,9 @@ static partial class SepFastFloat
         }
         if (allowSpecial && EqualsAsciiIgnoreCase(s, "NaN"u8))
         {
-            value = Unsafe.SizeOf<T>() == sizeof(double) ? Unsafe.BitCast<double, T>(double.NaN) : Unsafe.BitCast<float, T>(float.NaN);
+            value = Unsafe.SizeOf<T>() == sizeof(double)
+                ? Unsafe.BitCast<double, T>(double.NaN)
+                : Unsafe.BitCast<float, T>(float.NaN);
 
             return true;
         }
@@ -575,7 +582,8 @@ static partial class SepFastFloat
             return mantissa;
         }
         // Exactly halfway between two doubles (only possible for small |q|): round to even.
-        if (lo <= 1 && (ulong)(q - DoubleMinExponentRoundToEven) <= DoubleMaxExponentRoundToEven - DoubleMinExponentRoundToEven &&
+        if (lo <= 1 &&
+            (ulong)(q - DoubleMinExponentRoundToEven) <= DoubleMaxExponentRoundToEven - DoubleMinExponentRoundToEven &&
             (mantissa & 3) == 1 && (mantissa << shift) == hi)
         {
             mantissa &= ~1UL;
@@ -616,7 +624,8 @@ static partial class SepFastFloat
 
             return mantissa;
         }
-        if (lo <= 1 && (ulong)(q - SingleMinExponentRoundToEven) <= SingleMaxExponentRoundToEven - SingleMinExponentRoundToEven &&
+        if (lo <= 1 &&
+            (ulong)(q - SingleMinExponentRoundToEven) <= SingleMaxExponentRoundToEven - SingleMinExponentRoundToEven &&
             (mantissa & 3) == 1 && (mantissa << shift) == hi)
         {
             mantissa &= ~1UL;
@@ -637,14 +646,15 @@ static partial class SepFastFloat
         if (Bmi2.X64.IsSupported)
         {
             low = a * b;
-
             return Bmi2.X64.MultiplyNoFlags(a, b);
         }
         return Math.BigMul(a, b, out low);
     }
+
     /// <summary>The high 64 bits of the 128-bit product of two 64-bit values.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    static ulong MultiplyHigh(ulong a, ulong b) => Bmi2.X64.IsSupported ? Bmi2.X64.MultiplyNoFlags(a, b) : Math.BigMul(a, b, out _);
+    static ulong MultiplyHigh(ulong a, ulong b) => Bmi2.X64.IsSupported
+        ? Bmi2.X64.MultiplyNoFlags(a, b) : Math.BigMul(a, b, out _);
 
     /// <summary>floor(log2(5^q)) + q + 63 for q in (-400, 350), i.e. the binary exponent of 10^q plus 63.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -1,8 +1,8 @@
 ```
 
 BenchmarkDotNet v0.16.0-preview.2, Linux Ubuntu 26.04.1 LTS (Resolute Raccoon)
-AMD EPYC 9V45 4.06GHz, 1 CPU, 4 logical and 2 physical cores
-Memory: 15.61 GB Total, 11.5 GB Available
+AMD EPYC 9V45 4.26GHz, 1 CPU, 4 logical and 2 physical cores
+Memory: 15.61 GB Total, 12.28 GB Available
 .NET SDK 11.0.100
   [Host]    : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v4
   .NET 11.0 : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v4
@@ -13,17 +13,17 @@ MaxIterationCount=15  MinIterationCount=5  WarmupCount=6
 Reader=String  
 
 ```
-| Method    | Scope  | Rows  | Mean      | Ratio | MB | MB/s    | ns/row | Allocated | Alloc Ratio |
-|---------- |------- |------ |----------:|------:|---:|--------:|-------:|----------:|------------:|
-| Sep______ | Row    | 25000 |  1.482 ms |  1.00 | 20 | 13675.4 |   59.3 |   3.81 KB |        1.00 |
-| Sylvan___ | Row    | 25000 |  2.571 ms |  1.74 | 20 |  7884.0 |  102.9 |  16.94 KB |        4.44 |
-| CsvHelper | Row    | 25000 |  1.894 ms |  1.28 | 20 | 10703.5 |   75.8 |    4.3 KB |        1.13 |
-|           |        |       |           |       |    |         |        |           |             |
-| Sep______ | Cols   | 25000 |  1.999 ms |  1.00 | 20 | 10140.8 |   80.0 |   3.81 KB |        1.00 |
-| Sylvan___ | Cols   | 25000 |  3.886 ms |  1.94 | 20 |  5217.3 |  155.4 |  16.94 KB |        4.44 |
-| CsvHelper | Cols   | 25000 |  2.507 ms |  1.25 | 20 |  8086.0 |  100.3 |    4.3 KB |        1.13 |
-|           |        |       |           |       |    |         |        |           |             |
-| Sep______ | Floats | 25000 | 20.886 ms |  1.00 | 20 |   970.6 |  835.5 |   5.85 KB |        1.00 |
-| Sep_MT___ | Floats | 25000 |  8.639 ms |  0.41 | 20 |  2346.7 |  345.5 |  54.08 KB |        9.24 |
-| Sylvan___ | Floats | 25000 | 43.062 ms |  2.06 | 20 |   470.8 | 1722.5 |   18.6 KB |        3.18 |
-| CsvHelper | Floats | 25000 | 21.695 ms |  1.04 | 20 |   934.4 |  867.8 |   6.09 KB |        1.04 |
+| Method    | Scope  | Rows  | Mean        | Ratio | MB | MB/s    | ns/row | Allocated | Alloc Ratio |
+|---------- |------- |------ |------------:|------:|---:|--------:|-------:|----------:|------------:|
+| Sep______ | Row    | 25000 |    958.6 μs |  1.00 | 20 | 21147.9 |   38.3 |   3.81 KB |        1.00 |
+| Sylvan___ | Row    | 25000 |  2,160.3 μs |  2.25 | 20 |  9383.9 |   86.4 |  16.94 KB |        4.44 |
+| CsvHelper | Row    | 25000 |  1,458.0 μs |  1.52 | 20 | 13903.9 |   58.3 |   4.31 KB |        1.13 |
+|           |        |       |             |       |    |         |        |           |             |
+| Sep______ | Cols   | 25000 |  1,588.4 μs |  1.00 | 20 | 12762.3 |   63.5 |   3.81 KB |        1.00 |
+| Sylvan___ | Cols   | 25000 |  3,306.2 μs |  2.08 | 20 |  6131.5 |  132.2 |  16.94 KB |        4.44 |
+| CsvHelper | Cols   | 25000 |  2,164.0 μs |  1.36 | 20 |  9367.8 |   86.6 |   4.31 KB |        1.13 |
+|           |        |       |             |       |    |         |        |           |             |
+| Sep______ | Floats | 25000 | 13,585.2 μs |  1.00 | 20 |  1492.2 |  543.4 |   5.85 KB |        1.00 |
+| Sep_MT___ | Floats | 25000 |  5,525.5 μs |  0.41 | 20 |  3668.8 |  221.0 |     62 KB |       10.60 |
+| Sylvan___ | Floats | 25000 | 41,438.9 μs |  3.05 | 20 |   489.2 | 1657.6 |   18.6 KB |        3.18 |
+| CsvHelper | Floats | 25000 | 20,626.1 μs |  1.52 | 20 |   982.8 |  825.0 |   6.09 KB |        1.04 |

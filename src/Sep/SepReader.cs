@@ -5,6 +5,7 @@ using System.Collections.Generic;
 #endif
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -54,17 +55,17 @@ public sealed partial class SepReader : SepReaderState
         _continueOnCapturedContext = options.AsyncContinueOnCapturedContext;
         _arrayPool = new();
 
-        var decimalSeparator = _cultureInfo?.NumberFormat.NumberDecimalSeparator ??
-            System.Globalization.CultureInfo.InvariantCulture.NumberFormat.NumberDecimalSeparator;
-        _fastFloatDecimalSeparatorOrZero =
-            decimalSeparator.Length == 1 && !options.DisableFastFloat
-            ? decimalSeparator[0]
-            : '\0';
-        var groupSeparator = _cultureInfo?.NumberFormat.NumberGroupSeparator ??
-            System.Globalization.CultureInfo.InvariantCulture.NumberFormat.NumberGroupSeparator;
-        _fastFloatGroupSeparatorOrZero =
-            groupSeparator.Length == 1 ? groupSeparator[0] : '\0';
-
+        _fastFloatInfinityAliasGroupSeparatorOrZero = options.DisableFastFloat
+            ? '\0'
+            : GetFastFloatInfinityAliasGroupSeparator(_cultureInfo);
+        _fastFloatDecimalSeparatorOrZero = options.DisableFastFloat
+            ? '\0'
+            : GetFastFloatDecimalSeparator(_cultureInfo);
+        if (_fastFloatDecimalSeparatorOrZero != '\0')
+        {
+            var groupSeparator = _cultureInfo!.NumberFormat.NumberGroupSeparator;
+            _fastFloatGroupSeparatorOrZero = groupSeparator.Length == 1 ? groupSeparator[0] : '\0';
+        }
         int? maybeReaderLengthEstimate = TryGetTextReaderLength(_reader, out var longReaderLength)
             // TextReader length can be greater than int.MaxValue so have to
             // constrain it to avoid overflow.
@@ -208,6 +209,43 @@ public sealed partial class SepReader : SepReaderState
             _parserOptionsBytes = new SepParserOptions(sep, _disableQuotesParsing).Bytes;
         }
     }
+
+    static char GetFastFloatDecimalSeparator(CultureInfo? culture)
+    {
+        // A null or mutable provider can change after the reader is created.
+        if (culture is null || culture.GetType() != typeof(CultureInfo) || !culture.IsReadOnly)
+        {
+            return '\0';
+        }
+        var format = culture.NumberFormat;
+        var decimalSeparator = format.NumberDecimalSeparator;
+        var groupSeparator = format.NumberGroupSeparator;
+        if (!format.IsReadOnly || format.PositiveSign != "+" || format.NegativeSign != "-" ||
+            decimalSeparator.Length != 1 || groupSeparator.Length > 1)
+        {
+            return '\0';
+        }
+        var separator = decimalSeparator[0];
+        if (separator == '\0' || char.IsWhiteSpace(separator) || IsFastFloatSyntax(separator) ||
+            (groupSeparator.Length == 1 && (groupSeparator[0] == separator || IsFastFloatSyntax(groupSeparator[0]))))
+        {
+            return '\0';
+        }
+        return separator;
+    }
+    static char GetFastFloatInfinityAliasGroupSeparator(CultureInfo? culture)
+    {
+        var format = culture?.NumberFormat ?? CultureInfo.InvariantCulture.NumberFormat;
+        var decimalSeparator = format.NumberDecimalSeparator;
+        var groupSeparator = format.NumberGroupSeparator;
+        if (decimalSeparator.Length != 1 || decimalSeparator[0] == '\0' ||
+            groupSeparator.Length != 1 || groupSeparator[0] == '\0')
+        {
+            return '\0';
+        }
+        return groupSeparator[0];
+    }
+    static bool IsFastFloatSyntax(char c) => (uint)(c - '0') <= 9 || c is '+' or '-' or 'e' or 'E';
 
     [ExcludeFromCodeCoverage]
     [Conditional(TraceCondition), Conditional(AssertCondition)]

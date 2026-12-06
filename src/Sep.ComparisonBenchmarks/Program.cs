@@ -111,15 +111,16 @@ else
 {
     //var b = new ColsPackageAssetsBench();
     //var b = new RowFloatsReaderBench();
-    var b = new AssetPackageAssetsBench();
-    //var b = new FloatsFloatsReaderBench();
+    //var b = new AssetPackageAssetsBench();
+    var b = new FloatsFloatsReaderBench();
     b.Sep_MT___();
 #if !DEBUG
     for (var i = 0; i < 2; ++i)
     {
-        //b.Sylvan___();
+        b.Sep______();
+        b.Sylvan___();
         b.Sep_MT___();
-        //b.CsvHelper();
+        b.CsvHelper();
         //b.ReadLineP();
         //b.ReadLine_();
     }

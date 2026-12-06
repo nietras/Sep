@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -29,10 +28,12 @@ public class SepReaderFuzzTest
         var colCount = _random.Next(0, maxColCount);
         var sbRowRaw = new StringBuilder();
         var sbRowExpected = new StringBuilder();
-        var expectedRows = Enumerable.Range(0, rowCount).Select(_ =>
-            GenerateRandomTestRow(_random, sbRowRaw, sbRowExpected,
-                                  colCount, colCountSame, maxColLength, unescape))
-            .ToArray();
+        var expectedRows = new TestRow[rowCount];
+        for (var generatedRowIndex = 0; generatedRowIndex < expectedRows.Length; generatedRowIndex++)
+        {
+            expectedRows[generatedRowIndex] = GenerateRandomTestRow(_random, sbRowRaw, sbRowExpected,
+                colCount, colCountSame, maxColLength, unescape);
+        }
         var text = GetTestText(_random, expectedRows);
 
         using var reader = Sep
@@ -171,9 +172,8 @@ public class SepReaderFuzzTest
             // unescaping is checked via manually unescaped
             SepUnescape.UnescapeInPlace(ref MemoryMarshal.GetReference(unescapedInRow), unescapedInRow.Length);
         }
-        var sourceString = new string(source);
-        Assert.AreEqual(0, source.ToArray().Count(c => c == '"') & 1);
-        return new(sourceString, new string(unescaped.Slice(0, unescapedLength)), new(unescapedInRow));
+        if ((quoteCount & 1) != 0) { Assert.Fail("Generated source has an uneven quote count"); }
+        return new(new string(source), new string(unescaped.Slice(0, unescapedLength)), new(unescapedInRow));
     }
 
     static char GenerateRandomChar(Random random, int quoteCount)

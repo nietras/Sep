@@ -249,7 +249,8 @@ public class FloatsFloatsReaderBench : FloatsReaderBench
             sum += MeanSquaredError(gts, res);
             ++count;
         }
-        return sum / count;
+        var mse = sum / count;
+        return mse;
     }
 
     [Benchmark()]
@@ -262,9 +263,16 @@ public class FloatsFloatsReaderBench : FloatsReaderBench
             n.Replace(T.GroundTruthColNamePrefix, T.ResultColNamePrefix, StringComparison.Ordinal))
             .ToArray();
 
-        return reader.ParallelEnumerate(r => MeanSquaredError(
-                        r[groundTruthColNames].Parse<float>(), r[resultColNames].Parse<float>()))
-                     .Average();
+        var sum = 0.0;
+        var count = 0;
+        foreach (var e in reader.ParallelEnumerate(r => MeanSquaredError(
+                        r[groundTruthColNames].Parse<float>(), r[resultColNames].Parse<float>())))
+        {
+            sum += e;
+            ++count;
+        }
+        var mse = sum / count;
+        return mse;
     }
 
 #if !SEPBENCHSEPONLY
@@ -316,7 +324,8 @@ public class FloatsFloatsReaderBench : FloatsReaderBench
                 sum += MeanSquaredError(gts, res);
                 ++count;
             }
-            return sum / count;
+            var mse = sum / count;
+            return mse;
         }
         finally { ArrayPool<char>.Shared.Return(buffer); }
     }
@@ -370,7 +379,8 @@ public class FloatsFloatsReaderBench : FloatsReaderBench
             sum += MeanSquaredError(gts, res);
             ++count;
         }
-        return sum / count;
+        var mse = sum / count;
+        return mse;
     }
 
 #if !SEPBENCHSEPONLY
@@ -422,7 +432,8 @@ public class FloatsFloatsReaderBench : FloatsReaderBench
             sum += MeanSquaredError(gts, res);
             ++count;
         }
-        return sum / count;
+        var mse = sum / count;
+        return mse;
     }
 
     static float MeanSquaredError(Span<float> gts, Span<float> res)

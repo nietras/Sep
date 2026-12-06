@@ -273,8 +273,13 @@ public class PackageAssetsTest
         Func<SepReader, SepReader.RowTryFunc<string[]>, IEnumerable<string[]>> enumerate,
         bool unescape = false)
     {
-        var startsWith = "8";
-        var expected = ReadLineSplit(text).Where(cols => cols[0].StartsWith(startsWith)).ToList();
+        const string startsWith = "8";
+        var expected = new List<string[]>();
+        foreach (var cols in ReadLineSplit(text))
+        {
+            if (cols[0].StartsWith(startsWith, StringComparison.Ordinal))
+            { expected.Add(cols); }
+        }
         var reader = Sep.Reader(o => o with { HasHeader = false, CreateToString = createToString, Unescape = unescape }).FromText(text);
         var rows = enumerate(reader, (SepReader.Row r, out string[] cols) =>
         {

@@ -1348,7 +1348,8 @@ public class SepFastFloatTest
         {
             failures.Add($"float \"{Show(s)}\": UTF-8 and UTF-16 results differ");
         }
-        if (SepFastFloat.TryParseSingle(Padded(s), out var padded) != ok || BitConverter.SingleToInt32Bits(padded) != BitConverter.SingleToInt32Bits(actual))
+        var okPadded = SepFastFloat.TryParseSingle(Padded(s), out var padded);
+        if (okPadded != ok || BitConverter.SingleToInt32Bits(padded) != BitConverter.SingleToInt32Bits(actual))
         {
             failures.Add($"float \"{Show(s)}\": different result when the input is surrounded by digits");
         }

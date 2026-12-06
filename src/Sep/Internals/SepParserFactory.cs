@@ -61,6 +61,8 @@ static class SepParserFactory
 #endif
         // Avx2 and Vector256 are faster than most AVX-512 due to mask register code gen issues
         if (Avx2.IsSupported)
+        { if (!parsers.TryAdd<SepParserAvx2As4x128To256PackCmpOrMoveMaskTzcnt>(nameof(SepParserAvx2As4x128To256PackCmpOrMoveMaskTzcnt))) { return; } }
+        if (Avx2.IsSupported)
         { if (!parsers.TryAdd<SepParserAvx2PackCmpOrMoveMaskTzcnt>(nameof(SepParserAvx2PackCmpOrMoveMaskTzcnt))) { return; } }
         if (createUnaccelerated || Vector256.IsHardwareAccelerated)
         { if (!parsers.TryAdd<SepParserVector256NrwCmpExtMsbTzcnt>(nameof(SepParserVector256NrwCmpExtMsbTzcnt))) { return; } }

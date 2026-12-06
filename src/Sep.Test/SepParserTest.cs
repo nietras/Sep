@@ -193,7 +193,7 @@ public class SepParserTest
             { return typeof(SepParserAvx512To256CmpOrMoveMaskTzcnt); }
             if (Environment.Is64BitProcess && Vector512.IsHardwareAccelerated)
             { return typeof(SepParserVector512NrwCmpExtMsbTzcnt); }
-            if (Avx2.IsSupported) { return typeof(SepParserAvx2PackCmpOrMoveMaskTzcnt); }
+            if (Avx2.IsSupported) { return typeof(SepParserAvx2As4x128To256PackCmpOrMoveMaskTzcnt); }
             if (Sse2.IsSupported) { return typeof(SepParserSse2PackCmpOrMoveMaskTzcnt); }
             if (Environment.Is64BitProcess && AdvSimd.Arm64.IsSupported) { return typeof(SepParserAdvSimdNrwCmpOrBulkMoveMaskTzcnt); }
             if (Vector256.IsHardwareAccelerated) { return typeof(SepParserVector256NrwCmpExtMsbTzcnt); }
@@ -229,6 +229,8 @@ public class SepParserTest
         Assert.IsNotEmpty(factories);
         Assert.AreEqual(Environment.Is64BitProcess && Avx512BW.IsSupported,
             factories.ContainsKey(nameof(SepParserAvx512To2x256To512CmpOrMoveMaskTzcnt)));
+        Assert.AreEqual(Avx2.IsSupported,
+            factories.ContainsKey(nameof(SepParserAvx2As4x128To256PackCmpOrMoveMaskTzcnt)));
     }
 
 

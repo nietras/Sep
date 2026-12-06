@@ -1302,7 +1302,8 @@ public class SepFastFloatTest
             failures.Add($"double \"{Show(s)}\": UTF-8 and UTF-16 results differ");
         }
         // The same input surrounded by digits must give the same answer: nothing outside the span may be used.
-        if (SepFastFloat.TryParseDouble(Padded(s), out var padded) != ok || BitConverter.DoubleToInt64Bits(padded) != BitConverter.DoubleToInt64Bits(actual))
+        Span<byte> paddedBuffer = stackalloc byte[s.Length + 32];
+        if (SepFastFloat.TryParseDouble(Padded(s, paddedBuffer), out var padded) != ok || BitConverter.DoubleToInt64Bits(padded) != BitConverter.DoubleToInt64Bits(actual))
         {
             failures.Add($"double \"{Show(s)}\": different result when the input is surrounded by digits");
         }
@@ -1348,7 +1349,8 @@ public class SepFastFloatTest
         {
             failures.Add($"float \"{Show(s)}\": UTF-8 and UTF-16 results differ");
         }
-        var okPadded = SepFastFloat.TryParseSingle(Padded(s), out var padded);
+        Span<byte> paddedBuffer = stackalloc byte[s.Length + 32];
+        var okPadded = SepFastFloat.TryParseSingle(Padded(s, paddedBuffer), out var padded);
         if (okPadded != ok || BitConverter.SingleToInt32Bits(padded) != BitConverter.SingleToInt32Bits(actual))
         {
             failures.Add($"float \"{Show(s)}\": different result when the input is surrounded by digits");
@@ -1381,30 +1383,14 @@ public class SepFastFloatTest
         return ok;
     }
 
-    [ThreadStatic]
-    static byte[]? padded;
-    [ThreadStatic]
-    static char[]? paddedChars;
-
     /// <summary>A copy of <paramref name="s"/> with sixteen '9' bytes on either side.</summary>
-    static ReadOnlySpan<byte> Padded(ReadOnlySpan<byte> s)
+    static ReadOnlySpan<byte> Padded(ReadOnlySpan<byte> s, Span<byte> buffer)
     {
-        var buffer = padded ??= new byte[1024];
-        if (buffer.Length < s.Length + 32) { padded = buffer = new byte[s.Length + 32]; }
-        buffer.AsSpan(0, 16).Fill((byte)'9');
-        buffer.AsSpan(16 + s.Length, 16).Fill((byte)'9');
-        s.CopyTo(buffer.AsSpan(16));
+        buffer.Slice(0, 16).Fill((byte)'9');
+        buffer.Slice(16 + s.Length, 16).Fill((byte)'9');
+        s.CopyTo(buffer.Slice(16));
 
-        return buffer.AsSpan(16, s.Length);
-    }
-    static ReadOnlySpan<char> Padded(ReadOnlySpan<char> s)
-    {
-        var buffer = paddedChars ??= new char[1024];
-        if (buffer.Length < s.Length + 32) { paddedChars = buffer = new char[s.Length + 32]; }
-        buffer.AsSpan(0, 16).Fill('9');
-        buffer.AsSpan(16 + s.Length, 16).Fill('9');
-        s.CopyTo(buffer.AsSpan(16));
-        return buffer.AsSpan(16, s.Length);
+        return buffer.Slice(16, s.Length);
     }
     /// <summary>
     /// Independent oracle for the grammar

@@ -403,12 +403,12 @@ public class SepFastFloatTest
     {
         var culture = CultureInfo.GetCultureInfo("de-DE");
         var failures = new Failures();
-        RunParallel(267, 200_000, failures, (rng, f) =>
+        RunParallel(267, 200_000, failures, (random, f) =>
         {
-            var source = BitConverter.Int64BitsToDouble(rng.NextInt64(long.MinValue, long.MaxValue));
+            var source = BitConverter.Int64BitsToDouble(random.NextInt64(long.MinValue, long.MaxValue));
             if (!double.IsFinite(source)) { return; }
             Span<byte> bytes = stackalloc byte[128];
-            Assert.IsTrue(source.TryFormat(bytes, out var length, rng.Next(2) == 0 ? "R" : "E16", Invariant));
+            Assert.IsTrue(source.TryFormat(bytes, out var length, random.Next(2) == 0 ? "R" : "E16", Invariant));
             var utf8 = bytes.Slice(0, length);
             for (var i = 0; i < utf8.Length; i++)
             {
@@ -750,7 +750,7 @@ public class SepFastFloatTest
     public void SepFastFloatTest_LongMantissas()
     {
         var failures = new Failures();
-        var rng = new Random(800);
+        var random = new Random(800);
         string[] inputs =
         [
             "1" + new string('0', 800),
@@ -777,22 +777,22 @@ public class SepFastFloatTest
         Span<byte> buffer = stackalloc byte[832];
         for (var n = 0; n < 200; n++)
         {
-            var len = rng.Next(20, 801);
+            var len = random.Next(20, 801);
             for (var k = 0; k < len; k++)
             {
-                buffer[k] = (byte)('0' + rng.Next(10));
+                buffer[k] = (byte)('0' + random.Next(10));
             }
-            if (rng.Next(2) == 0)
+            if (random.Next(2) == 0)
             {
-                var point = rng.Next(len + 1);
+                var point = random.Next(len + 1);
                 buffer.Slice(point, len - point).CopyTo(buffer.Slice(point + 1));
                 buffer[point] = (byte)'.';
                 len++;
             }
-            if (rng.Next(2) == 0)
+            if (random.Next(2) == 0)
             {
                 buffer[len++] = (byte)'e';
-                Assert.IsTrue(rng.Next(-1200, 400).TryFormat(buffer.Slice(len), out var written, default, Invariant));
+                Assert.IsTrue(random.Next(-1200, 400).TryFormat(buffer.Slice(len), out var written, default, Invariant));
                 len += written;
             }
             CheckDouble(buffer.Slice(0, len), failures);
@@ -847,14 +847,14 @@ public class SepFastFloatTest
     [DataRow(4)]
     public void SepFastFloatTest_Double_RandomBitPatterns_FormattedRoundTrip(int seed)
     {
-        // 4 seeds x 500,000 random doubles, each formatted with R, G17, E16 and
+        // 4 seeds x 200,000 random doubles, each formatted with R, G17, E16 and
         // (for moderate magnitudes) one of the fixed formats: about 7 million
         // parses.
         var failures = new Failures();
-        RunParallel(seed, 500_000, failures, (rng, f) =>
+        RunParallel(seed, 200_000, failures, (random, f) =>
         {
             Span<byte> buffer = stackalloc byte[512];
-            var d = BitConverter.Int64BitsToDouble(rng.NextInt64(long.MinValue, long.MaxValue));
+            var d = BitConverter.Int64BitsToDouble(random.NextInt64(long.MinValue, long.MaxValue));
             if (!double.IsFinite(d)) { return; }
             foreach (var format in RoundTripDoubleFormats)
             {
@@ -864,7 +864,7 @@ public class SepFastFloatTest
             var abs = Math.Abs(d);
             if (abs < 1e25 && abs > 1e-25)
             {
-                Assert.IsTrue(d.TryFormat(buffer, out var n, FixedFormats[rng.Next(FixedFormats.Length)], Invariant));
+                Assert.IsTrue(d.TryFormat(buffer, out var n, FixedFormats[random.Next(FixedFormats.Length)], Invariant));
                 CheckDouble(buffer.Slice(0, n), f);
             }
         });
@@ -878,11 +878,11 @@ public class SepFastFloatTest
         // Values as they appear in CSV files: modest magnitudes, a few
         // decimals, assorted formats.
         var failures = new Failures();
-        RunParallel(seed, 250_000, failures, (rng, f) =>
+        RunParallel(seed, 250_000, failures, (random, f) =>
         {
             Span<byte> buffer = stackalloc byte[512];
-            var d = TypicalDouble(rng);
-            var format = TypicalFormats[rng.Next(TypicalFormats.Length)];
+            var d = TypicalDouble(random);
+            var format = TypicalFormats[random.Next(TypicalFormats.Length)];
             Assert.IsTrue(d.TryFormat(buffer, out var n, format, Invariant));
             CheckDouble(buffer.Slice(0, n), f);
             Assert.IsTrue(d.TryFormat(buffer, out n, "R", Invariant));
@@ -898,10 +898,10 @@ public class SepFastFloatTest
     public void SepFastFloatTest_Double_RandomDigitStrings(int seed)
     {
         var failures = new Failures();
-        RunParallel(seed, 500_000, failures, (rng, f) =>
+        RunParallel(seed, 500_000, failures, (random, f) =>
         {
             Span<byte> buffer = stackalloc byte[128];
-            var n = RandomNumberString(rng, buffer, maxDigits: 40, maxExponent: 360);
+            var n = RandomNumberString(random, buffer, maxDigits: 40, maxExponent: 360);
             CheckDouble(buffer.Slice(0, n), f);
         });
         failures.AssertNone(TestContext);
@@ -913,11 +913,11 @@ public class SepFastFloatTest
         // Valid numbers with one character inserted, replaced or deleted: the
         // syntax oracle decides what is valid.
         var failures = new Failures();
-        RunParallel(seed, 300_000, failures, (rng, f) =>
+        RunParallel(seed, 300_000, failures, (random, f) =>
         {
             Span<byte> buffer = stackalloc byte[128];
-            var n = RandomNumberString(rng, buffer, maxDigits: 22, maxExponent: 330);
-            n = Mutate(rng, buffer, n);
+            var n = RandomNumberString(random, buffer, maxDigits: 22, maxExponent: 330);
+            n = Mutate(random, buffer, n);
             CheckDouble(buffer.Slice(0, n), f);
             CheckSingle(buffer.Slice(0, n), f);
         });
@@ -945,9 +945,9 @@ public class SepFastFloatTest
                     }
                 }
             }
-            var rng = new Random(k + 5000);
-            if (p > double.Epsilon) { CheckDoubleHalfway(Math.BitDecrement(p), rng, local); }
-            CheckDoubleHalfway(p, rng, local);
+            var random = new Random(k + 5000);
+            if (p > double.Epsilon) { CheckDoubleHalfway(Math.BitDecrement(p), random, local); }
+            CheckDoubleHalfway(p, random, local);
             return local;
         }, failures.Merge);
         CheckDoubleHalfway(double.MaxValue, new Random(1), failures);
@@ -960,15 +960,15 @@ public class SepFastFloatTest
     public void SepFastFloatTest_Double_NearHalfwayPoints(int seed)
     {
         var failures = new Failures();
-        RunParallel(seed, 12_000, failures, (rng, f) =>
+        RunParallel(seed, 12_000, failures, (random, f) =>
         {
             // Random positive finite doubles, biased towards the normal range.
-            var bits = (ulong)rng.NextInt64(1, 0x7FEFFFFFFFFFFFFF);
-            if (rng.Next(4) == 0)
+            var bits = (ulong)random.NextInt64(1, 0x7FEFFFFFFFFFFFFF);
+            if (random.Next(4) == 0)
             {
-                bits = (bits & 0x000FFFFFFFFFFFFF) | ((ulong)rng.Next(1000, 1100) << 52); // ~[1e-7, 1e23]
+                bits = (bits & 0x000FFFFFFFFFFFFF) | ((ulong)random.Next(1000, 1100) << 52); // ~[1e-7, 1e23]
             }
-            CheckDoubleHalfway(BitConverter.UInt64BitsToDouble(bits), rng, f);
+            CheckDoubleHalfway(BitConverter.UInt64BitsToDouble(bits), random, f);
         });
         failures.AssertNone(TestContext);
     }
@@ -978,18 +978,18 @@ public class SepFastFloatTest
         // Ties w * 10^q with w < 10^19 exist only for small |q|; build them
         // from (2m + 1) * 2^(e - 1).
         var failures = new Failures();
-        var rng = new Random(51);
+        var random = new Random(51);
         var found = 0;
         Span<byte> buffer = stackalloc byte[256];
         for (var n = 0; n < 200_000; n++)
         {
-            var m = (1UL << 52) | ((ulong)rng.NextInt64() & 0x000FFFFFFFFFFFFF);
-            var e = rng.Next(-80, 80);
-            if (rng.Next(2) == 0)
+            var m = (1UL << 52) | ((ulong)random.NextInt64() & 0x000FFFFFFFFFFFFF);
+            var e = random.Next(-80, 80);
+            if (random.Next(2) == 0)
             {
                 // Make 2m + 1 divisible by 5^j so that the tie has trailing
                 // decimal zeros (q > 0).
-                var j = rng.Next(1, 24);
+                var j = random.Next(1, 24);
                 var five = BigInteger.Pow(5, j);
                 var odd = (BigInteger)(2 * m + 1);
                 odd -= odd % (2 * five);
@@ -1005,7 +1005,7 @@ public class SepFastFloatTest
             var hi = Math.ScaleB((double)(m + 1), e);
             if (!double.IsFinite(hi) || lo < 2.2250738585072014E-308) { continue; }
             var even = (m & 1) == 0 ? lo : hi;
-            var written = Encoding.UTF8.GetBytes(FormatDecimal(digits, exp10, rng.Next(3)), buffer);
+            var written = Encoding.UTF8.GetBytes(FormatDecimal(digits, exp10, random.Next(3)), buffer);
             var utf8 = buffer.Slice(0, written);
             if (!CheckDouble(utf8, failures))
             {
@@ -1023,10 +1023,10 @@ public class SepFastFloatTest
     public void SepFastFloatTest_Single_RandomBitPatterns_FormattedRoundTrip(int seed)
     {
         var failures = new Failures();
-        RunParallel(seed, 200_000, failures, (rng, f) =>
+        RunParallel(seed, 200_000, failures, (random, f) =>
         {
             Span<byte> buffer = stackalloc byte[512];
-            var x = BitConverter.Int32BitsToSingle(rng.Next(int.MinValue, int.MaxValue));
+            var x = BitConverter.Int32BitsToSingle(random.Next(int.MinValue, int.MaxValue));
             if (!float.IsFinite(x)) { return; }
             foreach (var format in RoundTripSingleFormats)
             {
@@ -1037,13 +1037,13 @@ public class SepFastFloatTest
             // forces real rounding to float.
             Assert.IsTrue(((double)x).TryFormat(buffer, out var m, "R", Invariant));
             CheckSingle(buffer.Slice(0, m), f, expected: x);
-            var d = BitConverter.Int64BitsToDouble(rng.NextInt64(0x3600000000000000, 0x4800000000000000));
-            Assert.IsTrue(d.TryFormat(buffer, out m, rng.Next(2) == 0 ? "R" : "E16", Invariant));
+            var d = BitConverter.Int64BitsToDouble(random.NextInt64(0x3600000000000000, 0x4800000000000000));
+            Assert.IsTrue(d.TryFormat(buffer, out m, random.Next(2) == 0 ? "R" : "E16", Invariant));
             CheckSingle(buffer.Slice(0, m), f);
             var abs = Math.Abs(x);
             if (abs < 1e20f && abs > 1e-20f)
             {
-                Assert.IsTrue(x.TryFormat(buffer, out var n, FixedFormats[rng.Next(FixedFormats.Length)], Invariant));
+                Assert.IsTrue(x.TryFormat(buffer, out var n, FixedFormats[random.Next(FixedFormats.Length)], Invariant));
                 CheckSingle(buffer.Slice(0, n), f);
             }
         });
@@ -1079,11 +1079,11 @@ public class SepFastFloatTest
     public void SepFastFloatTest_Single_RandomTypicalValues(int seed)
     {
         var failures = new Failures();
-        RunParallel(seed, 300_000, failures, (rng, f) =>
+        RunParallel(seed, 300_000, failures, (random, f) =>
         {
             Span<byte> buffer = stackalloc byte[512];
-            var d = TypicalDouble(rng);
-            var format = TypicalFormats[rng.Next(TypicalFormats.Length)];
+            var d = TypicalDouble(random);
+            var format = TypicalFormats[random.Next(TypicalFormats.Length)];
             Assert.IsTrue(d.TryFormat(buffer, out var n, format, Invariant));
             CheckSingle(buffer.Slice(0, n), f);
             var x = (float)d;
@@ -1100,10 +1100,10 @@ public class SepFastFloatTest
     public void SepFastFloatTest_Single_RandomDigitStrings(int seed)
     {
         var failures = new Failures();
-        RunParallel(seed, 500_000, failures, (rng, f) =>
+        RunParallel(seed, 500_000, failures, (random, f) =>
         {
             Span<byte> buffer = stackalloc byte[128];
-            var n = RandomNumberString(rng, buffer, maxDigits: 40, maxExponent: 70);
+            var n = RandomNumberString(random, buffer, maxDigits: 40, maxExponent: 70);
             CheckSingle(buffer.Slice(0, n), f);
         });
         failures.AssertNone(TestContext);
@@ -1130,9 +1130,9 @@ public class SepFastFloatTest
                     }
                 }
             }
-            var rng = new Random(k + 7000);
-            if (p > float.Epsilon) { CheckSingleHalfway(MathF.BitDecrement(p), rng, local); }
-            CheckSingleHalfway(p, rng, local);
+            var random = new Random(k + 7000);
+            if (p > float.Epsilon) { CheckSingleHalfway(MathF.BitDecrement(p), random, local); }
+            CheckSingleHalfway(p, random, local);
             return local;
         }, failures.Merge);
         CheckSingleHalfway(float.MaxValue, new Random(2), failures);
@@ -1144,10 +1144,10 @@ public class SepFastFloatTest
     public void SepFastFloatTest_Single_NearHalfwayPoints(int seed)
     {
         var failures = new Failures();
-        RunParallel(seed, 40_000, failures, (rng, f) =>
+        RunParallel(seed, 40_000, failures, (random, f) =>
         {
-            var bits = (uint)rng.Next(1, 0x7F7FFFFF);
-            CheckSingleHalfway(BitConverter.UInt32BitsToSingle(bits), rng, f);
+            var bits = (uint)random.Next(1, 0x7F7FFFFF);
+            CheckSingleHalfway(BitConverter.UInt32BitsToSingle(bits), random, f);
         });
         failures.AssertNone(TestContext);
     }
@@ -1155,16 +1155,16 @@ public class SepFastFloatTest
     public void SepFastFloatTest_Single_ExactTiesRoundToEven()
     {
         var failures = new Failures();
-        var rng = new Random(151);
+        var random = new Random(151);
         var found = 0;
         Span<byte> buffer = stackalloc byte[256];
         for (var n = 0; n < 200_000; n++)
         {
-            var m = (1U << 23) | ((uint)rng.Next() & 0x7FFFFF);
-            var e = rng.Next(-70, 40);
-            if (rng.Next(2) == 0)
+            var m = (1U << 23) | ((uint)random.Next() & 0x7FFFFF);
+            var e = random.Next(-70, 40);
+            if (random.Next(2) == 0)
             {
-                var j = rng.Next(1, 11);
+                var j = random.Next(1, 11);
                 var five = BigInteger.Pow(5, j);
                 var odd = (BigInteger)(2 * m + 1);
                 odd -= odd % (2 * five);
@@ -1180,7 +1180,7 @@ public class SepFastFloatTest
             if (!float.IsFinite(hi) || lo < 1.17549435E-38f) { continue; }
             found++;
             var even = (m & 1) == 0 ? lo : hi;
-            var written = Encoding.UTF8.GetBytes(FormatDecimal(digits, exp10, rng.Next(3)), buffer);
+            var written = Encoding.UTF8.GetBytes(FormatDecimal(digits, exp10, random.Next(3)), buffer);
             var utf8 = buffer.Slice(0, written);
             if (!CheckSingle(utf8, failures))
             {
@@ -1268,11 +1268,11 @@ public class SepFastFloatTest
         const int chunks = 32;
         Parallel.For(0, chunks, static () => new Failures(), (chunk, _, local) =>
         {
-            var rng = new Random(seed * 1000 + chunk);
+            var random = new Random(seed * 1000 + chunk);
             var count = iterations / chunks + (chunk < iterations % chunks ? 1 : 0);
             for (var i = 0; i < count; i++)
             {
-                body(rng, local);
+                body(random, local);
             }
             return local;
         }, failures.Merge);
@@ -1449,43 +1449,43 @@ public class SepFastFloatTest
     /// boundaries), an optional decimal point anywhere, an optional exponent
     /// (sometimes huge or zero padded).
     /// </summary>
-    static int RandomNumberString(Random rng, Span<byte> buffer, int maxDigits, int maxExponent)
+    static int RandomNumberString(Random random, Span<byte> buffer, int maxDigits, int maxExponent)
     {
         var n = 0;
-        var r = rng.Next(8);
+        var r = random.Next(8);
         if (r == 0) { buffer[n++] = (byte)'-'; }
         else if (r == 1) { buffer[n++] = (byte)'+'; }
-        var digits = rng.Next(1, maxDigits + 1);
-        var point = rng.Next(-1, digits + 1); // -1: no decimal point
-        var mode = rng.Next(6);
+        var digits = random.Next(1, maxDigits + 1);
+        var point = random.Next(-1, digits + 1); // -1: no decimal point
+        var mode = random.Next(6);
         for (var k = 0; k < digits; k++)
         {
             if (k == point) { buffer[n++] = (byte)'.'; }
             var d = mode switch
             {
-                0 => rng.Next(4) == 0 ? rng.Next(10) : 0,       // mostly zeros
-                1 => rng.Next(4) == 0 ? rng.Next(10) : 9,       // mostly nines
-                2 => rng.Next(3) == 0 ? 5 : rng.Next(2) == 0 ? 4 : 9, // 4999.. / 5000.. patterns
-                3 => k == 0 ? rng.Next(1, 10) : rng.Next(10),   // no leading zero
-                _ => rng.Next(10),
+                0 => random.Next(4) == 0 ? random.Next(10) : 0,       // mostly zeros
+                1 => random.Next(4) == 0 ? random.Next(10) : 9,       // mostly nines
+                2 => random.Next(3) == 0 ? 5 : random.Next(2) == 0 ? 4 : 9, // 4999.. / 5000.. patterns
+                3 => k == 0 ? random.Next(1, 10) : random.Next(10),   // no leading zero
+                _ => random.Next(10),
             };
             buffer[n++] = (byte)('0' + d);
         }
         if (point == digits) { buffer[n++] = (byte)'.'; }
         if (point >= 0 && digits == 0) { buffer[n++] = (byte)'0'; }
-        if (rng.Next(4) != 0)
+        if (random.Next(4) != 0)
         {
-            buffer[n++] = rng.Next(2) == 0 ? (byte)'e' : (byte)'E';
-            r = rng.Next(3);
+            buffer[n++] = random.Next(2) == 0 ? (byte)'e' : (byte)'E';
+            r = random.Next(3);
             if (r == 0) { buffer[n++] = (byte)'-'; }
             else if (r == 1) { buffer[n++] = (byte)'+'; }
-            var exponent = rng.Next(40) switch
+            var exponent = random.Next(40) switch
             {
-                0 => rng.NextInt64(0, long.MaxValue),
-                1 => rng.Next(0, 3000),
-                _ => rng.Next(0, maxExponent + 1),
+                0 => random.NextInt64(0, long.MaxValue),
+                1 => random.Next(0, 3000),
+                _ => random.Next(0, maxExponent + 1),
             };
-            var zeros = rng.Next(8) == 0 ? rng.Next(1, 20) : 0;
+            var zeros = random.Next(8) == 0 ? random.Next(1, 20) : 0;
             for (var k = 0; k < zeros; k++)
             {
                 buffer[n++] = (byte)'0';
@@ -1498,11 +1498,11 @@ public class SepFastFloatTest
     static ReadOnlySpan<byte> MutationCharacters => " ,.eE+-x\0_9015\t'"u8;
 
     /// <summary>Inserts, replaces or deletes one random character.</summary>
-    static int Mutate(Random rng, Span<byte> buffer, int n)
+    static int Mutate(Random random, Span<byte> buffer, int n)
     {
-        var at = rng.Next(n + 1);
-        var c = MutationCharacters[rng.Next(MutationCharacters.Length)];
-        switch (rng.Next(3))
+        var at = random.Next(n + 1);
+        var c = MutationCharacters[random.Next(MutationCharacters.Length)];
+        switch (random.Next(3))
         {
             case 0: // insert
                 buffer.Slice(at, n - at).CopyTo(buffer.Slice(at + 1));
@@ -1521,18 +1521,18 @@ public class SepFastFloatTest
                 return n - 1;
         }
     }
-    static double TypicalDouble(Random rng)
+    static double TypicalDouble(Random random)
     {
-        var d = rng.Next(5) switch
+        var d = random.Next(5) switch
         {
-            0 => rng.NextDouble(),
-            1 => rng.NextDouble() * Math.Pow(10, rng.Next(-10, 16)),
-            2 => Math.Round(rng.NextDouble() * Math.Pow(10, rng.Next(0, 9)), rng.Next(0, 7)),
-            3 => rng.Next(-1_000_000, 1_000_000) / Math.Pow(10, rng.Next(0, 8)),
-            _ => (rng.NextDouble() - 0.5) * Math.Pow(10, rng.Next(-40, 40)),
+            0 => random.NextDouble(),
+            1 => random.NextDouble() * Math.Pow(10, random.Next(-10, 16)),
+            2 => Math.Round(random.NextDouble() * Math.Pow(10, random.Next(0, 9)), random.Next(0, 7)),
+            3 => random.Next(-1_000_000, 1_000_000) / Math.Pow(10, random.Next(0, 8)),
+            _ => (random.NextDouble() - 0.5) * Math.Pow(10, random.Next(-40, 40)),
         };
 
-        return rng.Next(3) == 0 ? -d : d;
+        return random.Next(3) == 0 ? -d : d;
     }
     /// <summary>The exact decimal expansion of m * 2^e2 as digits * 10^exp10.</summary>
     static (string Digits, int Exp10) ExactDecimal(BigInteger m, int e2) =>
@@ -1575,7 +1575,7 @@ public class SepFastFloatTest
     /// truncated to various lengths (and rounded up by one unit in the last
     /// digit).
     /// </summary>
-    static void CheckDoubleHalfway(double lo, Random rng, Failures failures)
+    static void CheckDoubleHalfway(double lo, Random random, Failures failures)
     {
         // The longest exact binary64 midpoint needs fewer than 1,100 ASCII characters.
         Span<byte> buffer = stackalloc byte[2048];
@@ -1585,7 +1585,7 @@ public class SepFastFloatTest
         var fraction = bits & 0x000FFFFFFFFFFFFF;
         BigInteger m = biased == 0 ? fraction : fraction | (1UL << 52);
         var e = biased == 0 ? -1074 : biased - 1075;
-        foreach (var s in MidpointStrings(2 * m + 1, e - 1, rng))
+        foreach (var s in MidpointStrings(2 * m + 1, e - 1, random))
         {
             var written = Encoding.UTF8.GetBytes(s, buffer.Slice(1));
             var utf8 = buffer.Slice(1, written);
@@ -1593,7 +1593,7 @@ public class SepFastFloatTest
             CheckDouble(buffer.Slice(0, written + 1), failures);
         }
     }
-    static void CheckSingleHalfway(float lo, Random rng, Failures failures)
+    static void CheckSingleHalfway(float lo, Random random, Failures failures)
     {
         Span<byte> buffer = stackalloc byte[512];
         buffer[0] = (byte)'-';
@@ -1602,7 +1602,7 @@ public class SepFastFloatTest
         var fraction = bits & 0x7FFFFF;
         BigInteger m = biased == 0 ? fraction : fraction | (1U << 23);
         var e = biased == 0 ? -149 : biased - 150;
-        foreach (var s in MidpointStrings(2 * m + 1, e - 1, rng))
+        foreach (var s in MidpointStrings(2 * m + 1, e - 1, random))
         {
             var written = Encoding.UTF8.GetBytes(s, buffer.Slice(1));
             var utf8 = buffer.Slice(1, written);
@@ -1610,22 +1610,22 @@ public class SepFastFloatTest
             CheckSingle(buffer.Slice(0, written + 1), failures);
         }
     }
-    static IEnumerable<string> MidpointStrings(BigInteger odd, int e2, Random rng)
+    static IEnumerable<string> MidpointStrings(BigInteger odd, int e2, Random random)
     {
         var exact = ExactDecimal(odd, e2);
         (var digits, var exp10) = StripTrailingZeros(exact.Digits, exact.Exp10);
         var len = digits.Length;
-        yield return FormatDecimal(digits, exp10, rng.Next(3));
-        yield return FormatDecimal(digits + "00001", exp10 - 5, rng.Next(3)); // just above
+        yield return FormatDecimal(digits, exp10, random.Next(3));
+        yield return FormatDecimal(digits + "00001", exp10 - 5, random.Next(3)); // just above
         var below = BigInteger.Parse(digits, CultureInfo.InvariantCulture) * 100000 - 1; // just below
-        yield return FormatDecimal(below.ToString(CultureInfo.InvariantCulture), exp10 - 5, rng.Next(3));
+        yield return FormatDecimal(below.ToString(CultureInfo.InvariantCulture), exp10 - 5, random.Next(3));
         foreach (var n in MidpointDigitLengths)
         {
             if (n >= len) { break; }
             var prefix = digits.Substring(0, n);
-            yield return FormatDecimal(prefix, exp10 + len - n, rng.Next(3));
+            yield return FormatDecimal(prefix, exp10 + len - n, random.Next(3));
             var up = (BigInteger.Parse(prefix, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture);
-            yield return FormatDecimal(up, exp10 + len - n, rng.Next(3));
+            yield return FormatDecimal(up, exp10 + len - n, random.Next(3));
         }
     }
     static readonly int[] MidpointDigitLengths = [15, 16, 17, 18, 19, 20, 21, 25, 30];

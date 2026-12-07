@@ -1,26 +1,28 @@
 ```
 
-BenchmarkDotNet v0.15.6, Windows 11 (10.0.26100.6899/24H2/2024Update/HudsonValley)
-AMD Ryzen 7 PRO 7840U w/ Radeon 780M Graphics 3.30GHz, 1 CPU, 16 logical and 8 physical cores
-.NET SDK 10.0.100
-  [Host]    : .NET 10.0.0 (10.0.0, 10.0.25.52411), X64 RyuJIT x86-64-v4
-  .NET 10.0 : .NET 10.0.0 (10.0.0, 10.0.25.52411), X64 RyuJIT x86-64-v4
+BenchmarkDotNet v0.16.0-preview.2, Windows 11 (10.0.26300.9711)
+AMD Ryzen 7 PRO 7840U w/ Radeon 780M Graphics 3.29GHz, 1 CPU, 16 logical and 8 physical cores
+Memory: 30.67 GB Total, 23.5 GB Available
+.NET SDK 11.0.100
+  [Host]    : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v4
+  .NET 11.0 : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v4
 
-Job=.NET 10.0  EnvironmentVariables=DOTNET_GCDynamicAdaptationMode=0  Runtime=.NET 10.0  
-Toolchain=net10.0  InvocationCount=Default  IterationTime=350ms  
+Job=.NET 11.0  EnvironmentVariables=DOTNET_GCDynamicAdaptationMode=0  Runtime=.NET 11.0  
+Toolchain=CsProjCore  InvocationCount=Default  IterationTime=350ms  
 MaxIterationCount=15  MinIterationCount=5  WarmupCount=6  
 Quotes=False  Reader=String  
 
 ```
-| Method | Parser                                 | Scope | Rows  | Mean       | MB | MB/s   | ns/row | Allocated |
-|------- |--------------------------------------- |------ |------ |-----------:|---:|-------:|-------:|----------:|
-| Sep_   | SepParserAvx2PackCmpOrMoveMaskTzcnt    | Row   | 50000 |   3.364 ms | 29 | 8674.1 |   67.3 |    1032 B |
-| Sep_   | SepParserAvx512To256CmpOrMoveMaskTzcnt | Row   | 50000 |   3.465 ms | 29 | 8421.2 |   69.3 |    1032 B |
-| Sep_   | SepParserVector256NrwCmpExtMsbTzcnt    | Row   | 50000 |   3.530 ms | 29 | 8267.7 |   70.6 |    1064 B |
-| Sep_   | SepParserSse2PackCmpOrMoveMaskTzcnt    | Row   | 50000 |   3.759 ms | 29 | 7762.3 |   75.2 |     952 B |
-| Sep_   | SepParserVector128NrwCmpExtMsbTzcnt    | Row   | 50000 |   3.813 ms | 29 | 7653.9 |   76.3 |     968 B |
-| Sep_   | SepParserAvx256To128CmpOrMoveMaskTzcnt | Row   | 50000 |   3.880 ms | 29 | 7520.4 |   77.6 |     953 B |
-| Sep_   | SepParserAvx512PackCmpOrMoveMaskTzcnt  | Row   | 50000 |   3.958 ms | 29 | 7372.4 |   79.2 |    1192 B |
-| Sep_   | SepParserVector512NrwCmpExtMsbTzcnt    | Row   | 50000 |   4.224 ms | 29 | 6908.8 |   84.5 |    1256 B |
-| Sep_   | SepParserIndexOfAny                    | Row   | 50000 |  19.074 ms | 29 | 1529.9 |  381.5 |     928 B |
-| Sep_   | SepParserVector64NrwCmpExtMsbTzcnt     | Row   | 50000 | 112.859 ms | 29 |  258.6 | 2257.2 |     928 B |
+| Method | Parser                                        | Scope | Rows  | Mean       | MB | MB/s   | ns/row | Allocated |
+|------- |---------------------------------------------- |------ |------ |-----------:|---:|-------:|-------:|----------:|
+| Sep_   | SepParserAvx512To256CmpOrMoveMaskTzcnt        | Row   | 50000 |   3.475 ms | 29 | 8396.5 |   69.5 |     288 B |
+| Sep_   | SepParserAvx512To2x256To512CmpOrMoveMaskTzcnt | Row   | 50000 |   3.498 ms | 29 | 8341.3 |   70.0 |     288 B |
+| Sep_   | SepParserAvx512PackCmpOrMoveMaskTzcnt         | Row   | 50000 |   3.569 ms | 29 | 8175.2 |   71.4 |     288 B |
+| Sep_   | SepParserVector256NrwCmpExtMsbTzcnt           | Row   | 50000 |   3.637 ms | 29 | 8024.0 |   72.7 |     288 B |
+| Sep_   | SepParserAvx2PackCmpOrMoveMaskTzcnt           | Row   | 50000 |   3.655 ms | 29 | 7983.2 |   73.1 |     288 B |
+| Sep_   | SepParserSse2PackCmpOrMoveMaskTzcnt           | Row   | 50000 |   3.895 ms | 29 | 7491.1 |   77.9 |     288 B |
+| Sep_   | SepParserVector128NrwCmpExtMsbTzcnt           | Row   | 50000 |   3.979 ms | 29 | 7334.0 |   79.6 |     288 B |
+| Sep_   | SepParserAvx256To128CmpOrMoveMaskTzcnt        | Row   | 50000 |   3.988 ms | 29 | 7316.4 |   79.8 |     288 B |
+| Sep_   | SepParserVector512NrwCmpExtMsbTzcnt           | Row   | 50000 |   4.136 ms | 29 | 7055.0 |   82.7 |     288 B |
+| Sep_   | SepParserIndexOfAny                           | Row   | 50000 |  17.481 ms | 29 | 1669.3 |  349.6 |     288 B |
+| Sep_   | SepParserVector64NrwCmpExtMsbTzcnt            | Row   | 50000 | 113.088 ms | 29 |  258.0 | 2261.8 |     288 B |

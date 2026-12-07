@@ -1,31 +1,29 @@
 ```
 
-BenchmarkDotNet v0.15.6, Windows 11 (10.0.26100.6899/24H2/2024Update/HudsonValley)
-AMD Ryzen 7 PRO 7840U w/ Radeon 780M Graphics 3.30GHz, 1 CPU, 16 logical and 8 physical cores
-.NET SDK 10.0.100
-  [Host]    : .NET 10.0.0 (10.0.0, 10.0.25.52411), X64 RyuJIT x86-64-v4
-  .NET 10.0 : .NET 10.0.0 (10.0.0, 10.0.25.52411), X64 RyuJIT x86-64-v4
+BenchmarkDotNet v0.16.0-preview.2, Windows 11 (10.0.26300.9711)
+AMD Ryzen 7 PRO 7840U w/ Radeon 780M Graphics 3.29GHz, 1 CPU, 16 logical and 8 physical cores
+Memory: 30.67 GB Total, 23.5 GB Available
+.NET SDK 11.0.100
+  [Host]    : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v4
+  .NET 11.0 : .NET 11.0.0 (11.0.0, 11.0.26.53018), X64 RyuJIT x86-64-v4
 
-Job=.NET 10.0  EnvironmentVariables=DOTNET_GCDynamicAdaptationMode=0  Runtime=.NET 10.0  
-Toolchain=net10.0  InvocationCount=Default  IterationTime=350ms  
+Job=.NET 11.0  EnvironmentVariables=DOTNET_GCDynamicAdaptationMode=0  Runtime=.NET 11.0  
+Toolchain=CsProjCore  InvocationCount=Default  IterationTime=350ms  
 MaxIterationCount=15  MinIterationCount=5  WarmupCount=6  
 Reader=String  
 
 ```
-| Method    | Scope  | Rows  | Mean       | Ratio | MB | MB/s   | ns/row | Allocated   | Alloc Ratio |
-|---------- |------- |------ |-----------:|------:|---:|-------:|-------:|------------:|------------:|
-| Sep______ | Row    | 25000 |   3.090 ms |  1.00 | 20 | 6576.8 |  123.6 |     1.24 KB |        1.00 |
-| Sylvan___ | Row    | 25000 |   3.662 ms |  1.19 | 20 | 5548.9 |  146.5 |     10.7 KB |        8.61 |
-| ReadLine_ | Row    | 25000 |  14.759 ms |  4.78 | 20 | 1376.7 |  590.4 | 73489.62 KB |   59,161.45 |
-| CsvHelper | Row    | 25000 |  40.346 ms | 13.06 | 20 |  503.6 | 1613.9 |    19.95 KB |       16.06 |
-|           |        |       |            |       |    |        |        |             |             |
-| Sep______ | Cols   | 25000 |   4.244 ms |  1.00 | 20 | 4787.9 |  169.8 |     1.24 KB |        1.00 |
-| Sylvan___ | Cols   | 25000 |   6.501 ms |  1.53 | 20 | 3125.5 |  260.1 |     10.7 KB |        8.61 |
-| ReadLine_ | Cols   | 25000 |  15.460 ms |  3.64 | 20 | 1314.3 |  618.4 | 73489.62 KB |   59,161.45 |
-| CsvHelper | Cols   | 25000 |  42.710 ms | 10.06 | 20 |  475.8 | 1708.4 | 21340.16 KB |   17,179.50 |
-|           |        |       |            |       |    |        |        |             |             |
-| Sep______ | Floats | 25000 |  30.251 ms |  1.00 | 20 |  671.7 | 1210.1 |     7.89 KB |        1.00 |
-| Sep_MT___ | Floats | 25000 |   6.924 ms |  0.23 | 20 | 2934.7 |  277.0 |   111.53 KB |       14.13 |
-| Sylvan___ | Floats | 25000 |  78.705 ms |  2.60 | 20 |  258.2 | 3148.2 |     18.7 KB |        2.37 |
-| ReadLine_ | Floats | 25000 | 102.918 ms |  3.40 | 20 |  197.4 | 4116.7 | 73492.94 KB |    9,313.96 |
-| CsvHelper | Floats | 25000 | 156.097 ms |  5.16 | 20 |  130.2 | 6243.9 | 22061.22 KB |    2,795.88 |
+| Method    | Scope  | Rows  | Mean      | Ratio | MB | MB/s   | ns/row | Allocated | Alloc Ratio |
+|---------- |------- |------ |----------:|------:|---:|-------:|-------:|----------:|------------:|
+| Sep______ | Row    | 25000 |  2.597 ms |  1.00 | 20 | 7825.2 |  103.9 |   3.81 KB |        1.00 |
+| Sylvan___ | Row    | 25000 |  4.215 ms |  1.63 | 20 | 4821.1 |  168.6 |  16.94 KB |        4.44 |
+| CsvHelper | Row    | 25000 |  3.185 ms |  1.23 | 20 | 6380.4 |  127.4 |   4.31 KB |        1.13 |
+|           |        |       |           |       |    |        |        |           |             |
+| Sep______ | Cols   | 25000 |  3.351 ms |  1.00 | 20 | 6063.2 |  134.1 |   3.81 KB |        1.00 |
+| Sylvan___ | Cols   | 25000 |  6.271 ms |  1.87 | 20 | 3240.2 |  250.8 |  16.94 KB |        4.44 |
+| CsvHelper | Cols   | 25000 |  4.314 ms |  1.29 | 20 | 4710.2 |  172.6 |   4.31 KB |        1.13 |
+|           |        |       |           |       |    |        |        |           |             |
+| Sep______ | Floats | 25000 | 21.376 ms |  1.00 | 20 |  950.6 |  855.0 |   5.85 KB |        1.00 |
+| Sep_MT___ | Floats | 25000 |  4.585 ms |  0.21 | 20 | 4432.0 |  183.4 |  96.97 KB |       16.57 |
+| Sylvan___ | Floats | 25000 | 78.728 ms |  3.68 | 20 |  258.1 | 3149.1 |  18.63 KB |        3.18 |
+| CsvHelper | Floats | 25000 | 33.583 ms |  1.57 | 20 |  605.1 | 1343.3 |   6.09 KB |        1.04 |

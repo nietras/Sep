@@ -1,7 +1,5 @@
 ﻿using System;
-using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 #if NET9_0_OR_GREATER
 using System.IO;
 #endif
@@ -11,10 +9,8 @@ using static nietras.SeparatedValues.SepReader;
 
 namespace nietras.SeparatedValues;
 
-readonly record struct SepRowInfo(int LineNumberTo, int ColCount);
-
 // Cannot be nested due to CS0146: Circular base type dependency
-public class SepReaderState : IDisposable
+public class SepReaderState : SepReaderState<char>
 {
     // Bound temporary join storage to 8 KiB on the stack; larger selections use the reader's pool.
     internal const int StackallocColRangesMaxLength = 1024;
@@ -23,98 +19,19 @@ public class SepReaderState : IDisposable
     // promote cache to member here.
     readonly string[] _singleCharToString = SepStringCache.SingleCharToString;
 
-    internal SepReaderHeader _header = null!;
-    internal bool _hasHeader;
-    internal char _fastFloatDecimalSeparatorOrZero;
-    internal char _fastFloatGroupSeparatorOrZero;
-    internal char _fastFloatInfinityAliasGroupSeparatorOrZero;
-    internal CultureInfo? _cultureInfo;
-
-    internal char[] _chars = Array.Empty<char>();
-    internal int _charsDataEnd = 0;
-    // To handle '\r\n' reader depends on a pattern of always reading one char
-    // past any '\r' and then add this char to buffer if NOT another '\r'. If
-    // '\r' is followed by '\r' this is indicated by the bool here so the
-    // trailing carriage return can be added to buffer before next read.
-    internal bool _trailingCarriageReturn = false;
-
-    internal int _charsParseStart = 0;
-
-    internal int _parsingLineNumber = 1;
-    internal int _parsingRowCharsStartIndex = 0;
-    internal int _parsingRowColEndsOrInfosStartIndex = 0;
-    internal int _parsingRowColCount = 0;
-    internal nuint _parsingRowQuoteCount = 0;
-
-    //readonly internal uint _colUnquoteUnescape = 0;
-    internal uint _colUnquoteUnescape => _colSpanFlags & UnescapeFlag;
-    readonly internal uint _colSpanFlags = 0;
-    const uint UnescapeFlag = 0b001;
-    const uint TrimOuterFlag = 0b010;
-    const uint TrimAfterUnescapeFlag = 0b100;
-    internal int _colCountExpected = -1;
-#if DEBUG
-    internal const int ColEndsInitialLength = 128;
-#else
-    internal const int ColEndsInitialLength = 8 * 1024;
-#endif
-    // 1 for first col end and since pre-increment, 1 for next row start
-    internal const int ColEndsOrInfosExtraEndCount = 2;
-    // Multiple rows of format
-    // [0] = Previous row/col end e.g. one before row/first col start
-    // [1..ColCount] = Col ends/infos e.g. [1] = first col end/info
-    // Length = Sum of All Rows (ColCount + 1) and Current Row
-    internal int[] _colEndsOrColInfos = Array.Empty<int>();
-
-#if DEBUG
-    internal const int ParsedRowsLength = 3;
-#else
-    internal const int ParsedRowsLength = 512;
-#endif
-    internal SepRowInfo[] _parsedRows = ArrayPool<SepRowInfo>.Shared.Rent(ParsedRowsLength);
-    internal int _parsedRowsCount = 0;
-    internal int _parsedRowIndex = 0;
-
-    // Intentional no-previous-row sentinel for _currentRowColCount: advancing
-    // adds count + 1, so the first offset stays zero and so must be minus one
-    // for start. Column access requires a current row; review bounds checks
-    // under that precondition.
-    internal int _currentRowColCount = -1;
-    internal int _currentRowColEndsOrInfosOffset = 0;
-    internal int _currentRowLineNumberFrom = 1;
-    internal int _currentRowLineNumberTo = 1;
-
-    internal int _rowIndex = -1;
-
 #pragma warning disable CA2213 // Disposable fields should be disposed
-    internal SepArrayPoolAccessIndexed _arrayPool = null!;
     internal SepToString _toString = null!;
 #pragma warning restore CA2213 // Disposable fields should be disposed
     readonly bool _ownsToString = true;
-    internal (string colName, int colIndex)[] _colNameCache = [];
-    internal int _cacheIndex = 0;
     Func<int, string>? _unsafeToStringDelegate;
 
     internal SepReaderState(bool colUnquoteUnescape = false, SepTrim trim = SepTrim.None)
-    {
-        _colSpanFlags = colUnquoteUnescape ? UnescapeFlag : 0u;
-        _colSpanFlags |= ((trim & SepTrim.Outer) != 0u ? TrimOuterFlag : 0u);
-        _colSpanFlags |= (colUnquoteUnescape && ((trim & SepTrim.AfterUnescape) != 0u))
-                         ? TrimAfterUnescapeFlag : 0u;
-    }
+        : base(colUnquoteUnescape, trim)
+    { }
 
     internal SepReaderState(SepReader other)
+        : base(other)
     {
-        _colSpanFlags = other._colSpanFlags;
-        _header = other._header;
-        _fastFloatDecimalSeparatorOrZero = other._fastFloatDecimalSeparatorOrZero;
-        _fastFloatGroupSeparatorOrZero = other._fastFloatGroupSeparatorOrZero;
-        _fastFloatInfinityAliasGroupSeparatorOrZero = other._fastFloatInfinityAliasGroupSeparatorOrZero;
-        _cultureInfo = other._cultureInfo;
-
-        _colEndsOrColInfos = ArrayPool<int>.Shared.Rent(other._colEndsOrColInfos.Length);
-        _colCountExpected = other._colCountExpected;
-        _arrayPool = new();
         // Thread-safe converters are borrowed from the reader, which owns their lifetime.
         _ownsToString = !other._toString.IsThreadSafe;
         _toString = _ownsToString ? other._createToString(_header, _colCountExpected) : other._toString;
@@ -124,95 +41,12 @@ public class SepReaderState : IDisposable
 
     internal void SwapParsedRowsTo(SepReaderState other)
     {
-        A.Assert((_rowIndex == 0 && _hasHeader && _parsedRowIndex == 1) || _parsedRowIndex == 0);
-        A.Assert(_parsedRowIndex <= _parsedRowsCount);
-
-        other._parsedRowIndex = _parsedRowIndex;
-        other._parsedRowsCount = _parsedRowsCount;
-        // Below is perhaps not needed
-        other._currentRowColCount = _currentRowColCount;
-        other._currentRowColEndsOrInfosOffset = _currentRowColEndsOrInfosOffset;
-        other._currentRowLineNumberFrom = _currentRowLineNumberFrom;
-        other._currentRowLineNumberTo = _currentRowLineNumberTo;
-
-        other._parsingLineNumber = _parsingLineNumber;
-
-        other._charsDataEnd = _charsDataEnd;
-        other._charsParseStart = _charsParseStart;
-
-        other._parsingRowCharsStartIndex = _parsingRowCharsStartIndex;
-        other._parsingRowColEndsOrInfosStartIndex = _parsingRowColEndsOrInfosStartIndex;
-        other._parsingRowColCount = _parsingRowColCount;
-        other._parsingRowQuoteCount = _parsingRowQuoteCount;
-
-        // Swap buffers
-        (other._chars, _chars) = (_chars, other._chars);
-        (other._colEndsOrColInfos, _colEndsOrColInfos) = (_colEndsOrColInfos, other._colEndsOrColInfos);
-        (other._parsedRows, _parsedRows) = (_parsedRows, other._parsedRows);
-        // Try swap tostring instance to avoid allocations
+        SwapParsedRowsToCore(other);
         (other._toString, _toString) = (_toString, other._toString);
-
-        // Ensure buffers on this are still allocated correctly after swap
-        EnsureArrayFromPoolHasMinimumLength(ref _chars, other._chars.Length);
-        EnsureArrayFromPoolHasMinimumLength(ref _colEndsOrColInfos, other._colEndsOrColInfos.Length);
-        EnsureArrayFromPoolHasMinimumLength(ref _parsedRows, other._parsedRows.Length);
-
-        // Copy data for perhaps incomplete row after parsed rows
-        Array.Copy(other._chars, _parsingRowCharsStartIndex, _chars, _parsingRowCharsStartIndex, _charsDataEnd - _parsingRowCharsStartIndex);
-        var intsPerColInfo = GetIntegersPerColInfo();
-        var colInfosStart = _parsingRowColEndsOrInfosStartIndex * intsPerColInfo;
-        var colInfosCount = (_parsingRowColCount + 1) * intsPerColInfo;
-        Array.Copy(other._colEndsOrColInfos, colInfosStart, _colEndsOrColInfos, colInfosStart, colInfosCount);
-
-        // Ensure state
-        _rowIndex += _parsedRowsCount;
-        _parsedRowIndex = 0;
-        _parsedRowsCount = 0;
-    }
-
-    static void EnsureArrayFromPoolHasMinimumLength<T>(ref T[] array, int minimumLength)
-    {
-        if (minimumLength > array.Length)
-        {
-            // Rent before returning, so a failed rent never leaves array
-            // referencing an array already returned to the pool.
-            var newArray = ArrayPool<T>.Shared.Rent(minimumLength);
-            if (array.Length > 0) { ArrayPool<T>.Shared.Return(array); }
-            array = newArray;
-        }
-#if DEBUG
-        Array.Clear(array);
-#endif
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool MoveNextAlreadyParsed()
-    {
-        if (_parsedRowIndex < _parsedRowsCount)
-        {
-            _cacheIndex = 0;
-            _arrayPool.Reset();
-            ++_rowIndex;
-
-            ref readonly var info = ref _parsedRows[_parsedRowIndex];
-            var colCount = info.ColCount;
-            _currentRowColEndsOrInfosOffset += _currentRowColCount + 1; // +1 since one more for start col
-            _currentRowColCount = colCount;
-            _currentRowLineNumberFrom = _currentRowLineNumberTo;
-            _currentRowLineNumberTo = info.LineNumberTo;
-
-            ++_parsedRowIndex;
-            if (_colCountExpected >= 0 && colCount != _colCountExpected)
-            {
-                ThrowInvalidDataExceptionColCountMismatch(_colCountExpected);
-            }
-            return true;
-        }
-        return false;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    void ThrowInvalidDataExceptionColCountMismatch(int colCountExpected)
+    internal sealed override void ThrowInvalidDataExceptionColCountMismatch(int colCountExpected)
     {
         var (rowStart, rowEnd) = RowStartEnd();
         AssertState(rowStart, rowEnd);
@@ -229,139 +63,11 @@ public class SepReaderState : IDisposable
     }
 
 
-    #region Row
-    internal ReadOnlySpan<char> RowSpan()
-    {
-        var (start, end) = RowStartEnd();
-        return new(_chars, start, end - start);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal (int start, int end) RowStartEnd()
-    {
-        if (_currentRowColCount > 0)
-        {
-            if (_colUnquoteUnescape == 0)
-            {
-                var colEnds = _colEndsOrColInfos;
-                var start = colEnds[_currentRowColEndsOrInfosOffset] + 1; // +1 since previous end
-                var end = colEnds[_currentRowColEndsOrInfosOffset + _currentRowColCount];
-                return new(start, end);
-            }
-            else
-            {
-                ref var colInfos = ref Unsafe.As<int, SepColInfo>(ref MemoryMarshal.GetArrayDataReference(_colEndsOrColInfos));
-                colInfos = ref Unsafe.Add(ref colInfos, _currentRowColEndsOrInfosOffset);
-                var start = colInfos.ColEnd + 1; // +1 since previous end
-                var end = Unsafe.Add(ref colInfos, _currentRowColCount).ColEnd;
-                return new(start, end);
-            }
-        }
-        else
-        {
-            return default;
-        }
-    }
-
-    internal int GetCachedColIndex(string colName)
-    {
-        if (!TryGetCachedColIndex(colName, out var colIndex))
-        { SepThrow.KeyNotFoundException_ColNameNotFound(colName); }
-        return colIndex;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool TryGetCachedColIndex(string colName, out int colIndex)
-    {
-        var colNameCache = _colNameCache;
-        var currentCacheIndex = _cacheIndex;
-        if ((uint)currentCacheIndex < (uint)colNameCache.Length)
-        {
-            ref var cached = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(colNameCache), currentCacheIndex);
-            if (ReferenceEquals(colName, cached.colName))
-            {
-                ++_cacheIndex;
-                colIndex = cached.colIndex;
-                return colIndex >= 0;
-            }
-        }
-        return TryGetCachedColIndexSlow(colName, out colIndex);
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    bool TryGetCachedColIndexSlow(string colName, out int colIndex)
-    {
-        var found = _header.TryIndexOf(colName, out var cacheColumnIndex);
-        cacheColumnIndex = found ? cacheColumnIndex : -1;
-        var colNameCache = _colNameCache;
-        if (colNameCache.Length == 0 && _header.ColCount > 0)
-        {
-            colNameCache = ArrayPool<(string colName, int colIndex)>.Shared.Rent(_header.ColCount);
-            Array.Clear(colNameCache);
-            _colNameCache = colNameCache;
-        }
-        var currentCacheIndex = _cacheIndex;
-        if ((uint)currentCacheIndex < (uint)colNameCache.Length)
-        {
-            Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(colNameCache), currentCacheIndex) = (colName, cacheColumnIndex);
-            ++_cacheIndex;
-        }
-        colIndex = cacheColumnIndex;
-        return found;
-    }
-    #endregion
-
     #region Col
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal SepRange GetColRange(int index)
+    internal sealed override ReadOnlySpan<char> GetColSpanProcessed(int index)
     {
-        if ((uint)index >= (uint)_currentRowColCount) { SepThrow.IndexOutOfRangeException(); }
-        A.Assert(_currentRowColEndsOrInfosOffset >= 0);
-        if (_colSpanFlags == 0)
-        {
-            index += _currentRowColEndsOrInfosOffset;
-            var colEnds = _colEndsOrColInfos;
-            var colStart = colEnds[index] + 1; // +1 since previous end
-            var colEnd = colEnds[index + 1];
-            A.Assert(colStart >= 0);
-            A.Assert(colEnd < _chars.Length);
-            A.Assert(colEnd >= colStart);
-            return new(colStart, colEnd - colStart);
-        }
-        else
-        {
-            return GetColSpanRange(index);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal ReadOnlySpan<char> GetColSpan(int index)
-    {
-        if ((uint)index >= (uint)_currentRowColCount) { SepThrow.IndexOutOfRangeException(); }
-        A.Assert(_currentRowColEndsOrInfosOffset >= 0);
-        index += _currentRowColEndsOrInfosOffset;
-        if (_colSpanFlags == 0)
-        {
-            // Using array indexing is slightly faster despite more code 🤔
-            var colEnds = _colEndsOrColInfos;
-            var colStart = colEnds[index] + 1; // +1 since previous end
-            var colEnd = colEnds[index + 1];
-            // Above bounds checked is faster than below 🤔
-            //ref var colEndsRef = ref MemoryMarshal.GetArrayDataReference(_colEndsOrColInfos);
-            //var colStart = Unsafe.Add(ref colEndsRef, index) + 1; // +1 since previous end
-            //var colEnd = Unsafe.Add(ref colEndsRef, index + 1);
-
-            A.Assert(colStart >= 0);
-            A.Assert(colEnd < _chars.Length);
-            A.Assert(colEnd >= colStart);
-
-            var colLength = colEnd - colStart;
-            // Much better code generation given col span always inside buffer
-            ref var colRef = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_chars), colStart);
-            var col = MemoryMarshal.CreateReadOnlySpan(ref colRef, colLength);
-            return col;
-        }
-        else if (_colSpanFlags == UnescapeFlag) // Unquote/Unescape
+        if (_colSpanFlags == UnescapeFlag) // Unquote/Unescape
         {
             ref var colInfos = ref Unsafe.As<int, SepColInfo>(ref MemoryMarshal.GetArrayDataReference(_colEndsOrColInfos));
             var colStart = Unsafe.Add(ref colInfos, index).ColEnd + 1; // +1 since previous end
@@ -475,16 +181,6 @@ public class SepReaderState : IDisposable
         }
     }
 
-    //[MethodImpl(MethodImplOptions.NoInlining)]
-    SepRange GetColSpanRange(int index)
-    {
-        var colSpan = GetColSpan(index);
-        var byteOffset = Unsafe.ByteOffset(ref MemoryMarshal.GetArrayDataReference(_chars),
-                                           ref MemoryMarshal.GetReference(colSpan));
-        var colStart = (int)(byteOffset >> 1);
-        return new(colStart, colSpan.Length);
-    }
-
     // Only trim the default space character no other whitespace characters
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static ref char TrimSpace(ref char col, ref int length)
@@ -581,71 +277,6 @@ public class SepReaderState : IDisposable
         }
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    static bool TryParseFastFloat<T>(ReadOnlySpan<char> span, char decimalSeparator,
-        out T value)
-    {
-        if (decimalSeparator != '\0')
-        {
-            if (typeof(T) == typeof(float) &&
-                SepFastFloat.TryParseSingle(span, out var f, decimalSeparator,
-                    allowSpecial: false, allowLeadingWhitespace: true, allowInfinityAlias: false))
-            {
-                value = Unsafe.As<float, T>(ref f);
-                return true;
-            }
-            if (typeof(T) == typeof(double) &&
-                SepFastFloat.TryParseDouble(span, out var d, decimalSeparator,
-                    allowSpecial: false, allowLeadingWhitespace: true, allowInfinityAlias: false))
-            {
-                value = Unsafe.As<double, T>(ref d);
-                return true;
-            }
-        }
-        value = default!;
-        return false;
-    }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    static bool TryParseFastFloatInfinityAlias<T>(ReadOnlySpan<char> span,
-        char infinityAliasGroupSeparator, out T value)
-    {
-        if ((uint)(span.Length - 3) <= 1 &&
-            infinityAliasGroupSeparator != '\0' && !span.Contains(infinityAliasGroupSeparator))
-        {
-            if (typeof(T) == typeof(float) &&
-                SepFastFloat.TryParseInfinityAlias<char, float>(span, out var f))
-            {
-                value = Unsafe.As<float, T>(ref f);
-                return true;
-            }
-            if (typeof(T) == typeof(double) &&
-                SepFastFloat.TryParseInfinityAlias<char, double>(span, out var d))
-            {
-                value = Unsafe.As<double, T>(ref d);
-                return true;
-            }
-        }
-        value = default!;
-        return false;
-    }
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    static bool TryParseGroupedFastFloat<T>(ReadOnlySpan<char> span, char decimalSeparator, char groupSeparator, out T value)
-    {
-        if (typeof(T) == typeof(float) &&
-            SepFastFloat.TryParseGrouped<char, float>(span, decimalSeparator, groupSeparator, out var f))
-        {
-            value = Unsafe.As<float, T>(ref f);
-            return true;
-        }
-        if (typeof(T) == typeof(double) &&
-            SepFastFloat.TryParseGrouped<char, double>(span, decimalSeparator, groupSeparator, out var d))
-        {
-            value = Unsafe.As<double, T>(ref d);
-            return true;
-        }
-        value = default!;
-        return false;
-    }
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal string? TryGetStaticallyCachedString(ReadOnlySpan<char> span)
     {
@@ -1059,65 +690,9 @@ public class SepReaderState : IDisposable
     }
     #endregion
 
-    [ExcludeFromCodeCoverage]
-    internal Span<T> GetColsEntireSpanAs<T>() where T : unmanaged =>
-        MemoryMarshal.CreateSpan(ref GetColsRefAs<T>(), GetColInfosLength<T>());
-    [ExcludeFromCodeCoverage]
-    internal int GetColInfosLength<T>() where T : unmanaged =>
-        _colEndsOrColInfos.Length / (Unsafe.SizeOf<T>() / sizeof(int));
-
-    internal int GetColInfosLength() =>
-        _colEndsOrColInfos.Length / GetIntegersPerColInfo();
-
-    internal int GetIntegersPerColInfo() =>
-        _colUnquoteUnescape == 0 ? 1 : Unsafe.SizeOf<SepColInfo>() / sizeof(int);
-
-    internal ref T GetColsRefAs<T>() where T : unmanaged
+    internal override void DisposeManaged()
     {
-        A.Assert(Unsafe.SizeOf<T>() % sizeof(int) == 0);
-        ref var colEndsOrColInfosRef = ref MemoryMarshal.GetArrayDataReference(_colEndsOrColInfos);
-        return ref Unsafe.As<int, T>(ref colEndsOrColInfosRef);
-    }
-
-    internal virtual void DisposeManaged()
-    {
-        ArrayPool<char>.Shared.Return(_chars);
-        ArrayPool<int>.Shared.Return(_colEndsOrColInfos);
-        ArrayPool<SepRowInfo>.Shared.Return(_parsedRows);
-        if (_colNameCache.Length > 0)
-        {
-            var colNameCache = _colNameCache;
-            _colNameCache = [];
-            _cacheIndex = 0;
-            ArrayPool<(string colName, int colIndex)>.Shared.Return(colNameCache, clearArray: true);
-        }
-        _arrayPool.Dispose();
+        base.DisposeManaged();
         if (_ownsToString) { _toString?.Dispose(); }
     }
-
-    #region Dispose
-    bool _disposed;
-#pragma warning disable CA1063 // Implement IDisposable Correctly
-    void Dispose(bool disposing)
-#pragma warning restore CA1063 // Implement IDisposable Correctly
-    {
-        if (!_disposed)
-        {
-            if (disposing)
-            {
-                DisposeManaged();
-            }
-
-            _disposed = true;
-        }
-    }
-
-    public void Dispose()
-    {
-        // Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method
-        Dispose(disposing: true);
-        GC.SuppressFinalize(this);
-    }
-
-    #endregion Dispose
 }

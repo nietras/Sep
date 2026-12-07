@@ -61,22 +61,34 @@ static partial class SepFastFloat
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseDouble(ReadOnlySpan<byte> s, out double value, char decimalSeparator = '.',
         bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
-        TryParse(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+        TryParse<byte, double>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool TryParseDouble<TChar>(ReadOnlySpan<TChar> s, out double value, char decimalSeparator = '.',
+        bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true)
+        where TChar : unmanaged =>
+        TryParse<TChar, double>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseDouble(ReadOnlySpan<char> s, out double value, char decimalSeparator = '.',
         bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
-        TryParse(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+        TryParse<char, double>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseSingle(ReadOnlySpan<byte> s, out float value, char decimalSeparator = '.',
         bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
-        TryParse(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+        TryParse<byte, float>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool TryParseSingle<TChar>(ReadOnlySpan<TChar> s, out float value, char decimalSeparator = '.',
+        bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true)
+        where TChar : unmanaged =>
+        TryParse<TChar, float>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseSingle(ReadOnlySpan<char> s, out float value, char decimalSeparator = '.',
         bool allowSpecial = true, bool allowLeadingWhitespace = false, bool allowInfinityAlias = true) =>
-        TryParse(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
+        TryParse<char, float>(s, out value, decimalSeparator, allowSpecial, allowLeadingWhitespace, allowInfinityAlias);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseInfinityAlias<TChar, T>(ReadOnlySpan<TChar> s, out T value)

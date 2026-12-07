@@ -461,6 +461,8 @@ public partial class ReadMeTest
             "AMD.Ryzen.7.PRO.7840U.w.Radeon.780M",
             "AMD.Ryzen.9.9950X",
             "AMD.EPYC.9V74",
+            "INTEL.XEON.PLATINUM.8573C",
+            "Intel.Xeon.6975P-C",
         };
 
         var benchmarkFileNameToConfig = new Dictionary<string, (string Description, string ReadmeBefore, string ReadmeEnd, string SectionPrefix)>()

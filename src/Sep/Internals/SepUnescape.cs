@@ -17,15 +17,15 @@ static class SepUnescape
     {
         var quoteChar = SepAscii<TChar>.Quote;
         nint unescapedLength = 0;
-        nint quoteCount = 1;
-        for (var i = start; i < end; i++)
+        nint quoteParity = 1;
+        for (nint i = start; i < end; i++)
         {
             var c = Add(ref charRef, i);
             Add(ref charRef, unescapedLength) = c;
             nint quote = c.Equals(quoteChar) ? 1 : 0;
             nint notQuote = quote ^ 1;
-            quoteCount += quote;
-            nint increment = quoteCount & 1 | notQuote;
+            quoteParity ^= quote;
+            nint increment = quoteParity | notQuote;
             unescapedLength += increment;
         }
         for (var i = unescapedLength; i < end; i++)

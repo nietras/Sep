@@ -401,17 +401,13 @@ public closed class SepReaderState<TChar> : IDisposable
         var length = colEnd - colStart;
         ref var col = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_chars), colStart);
         var quote = SepAscii<TChar>.Quote;
-        if (quoteCount == 0 || (quoteCount > 0 && !col.Equals(quote)))
+        if (quoteCount <= 0 || !col.Equals(quote))
         {
-            return MemoryMarshal.CreateReadOnlySpan(ref col, length);
+            return MemoryMarshal.CreateReadOnlySpan(ref col, quoteCount < 0 ? ~quoteCount : length);
         }
         if (quoteCount == 2 && Unsafe.Add(ref col, length - 1).Equals(quote))
         {
             return MemoryMarshal.CreateReadOnlySpan(ref Unsafe.Add(ref col, 1), length - 2);
-        }
-        if (quoteCount < 0)
-        {
-            return MemoryMarshal.CreateReadOnlySpan(ref col, ~quoteCount);
         }
         length = SepUnescape.UnescapeInPlace(ref col, length);
         colInfo.QuoteCount = ~length;

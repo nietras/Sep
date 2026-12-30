@@ -36,6 +36,8 @@ public sealed partial class SepReader : SepReaderState
     readonly bool _leaveOpen;
     readonly bool _disableQuotesParsing;
     internal readonly bool _continueOnCapturedContext;
+    // Only the reader needs CR lookahead. Keeping it here also avoids padding in the shared state.
+    bool _trailingCarriageReturn;
     // Scalar storage lets the CLR use existing object padding.
     // Zero means separator detection is pending; configured line endings are non-zero.
     uint _parserOptionsBytes;
@@ -147,37 +149,6 @@ public sealed partial class SepReader : SepReaderState
     }
 
     public string ToString(int index) => ToStringDefault(index);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool HasParsedRows() => _parsedRowIndex < _parsedRowsCount;
-
-    void CheckColInfosCapacityMaybeDouble(int paddingLength)
-    {
-        // Potential end is current parsing end plus maximum col infos for next parse loop
-        var parsingRowColInfosEnd = _parsingRowColEndsOrInfosStartIndex + _parsingRowColCount;
-        var colInfosPotentialEnd = parsingRowColInfosEnd + paddingLength + ColEndsOrInfosExtraEndCount;
-        var colInfosLength = GetColInfosLength();
-        if (colInfosLength < colInfosPotentialEnd)
-        {
-            DoubleColInfosCapacityCopyState();
-        }
-    }
-
-    void DoubleColInfosCapacityCopyState()
-    {
-        var previousColEnds = _colEndsOrColInfos;
-        _colEndsOrColInfos = ArrayPool<int>.Shared.Rent(_colEndsOrColInfos.Length * 2);
-
-        var factor = GetIntegersPerColInfo();
-        A.Assert(factor > 0);
-        // + 1 since one more for start col
-        var lengthInIntegers = (_parsingRowColEndsOrInfosStartIndex + _parsingRowColCount + 1) * factor;
-
-        var previousColEndsSpan = previousColEnds.AsSpan().Slice(0, lengthInIntegers);
-        var newColEndsSpan = _colEndsOrColInfos.AsSpan().Slice(0, lengthInIntegers);
-        previousColEndsSpan.CopyTo(newColEndsSpan);
-        ArrayPool<int>.Shared.Return(previousColEnds);
-    }
 
     static bool TryGetTextReaderLength(TextReader reader, out long length)
     {

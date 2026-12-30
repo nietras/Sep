@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 #if NET9_0_OR_GREATER
 using System.IO;
@@ -10,11 +11,9 @@ using static nietras.SeparatedValues.SepReader;
 namespace nietras.SeparatedValues;
 
 // Cannot be nested due to CS0146: Circular base type dependency
+[EditorBrowsable(EditorBrowsableState.Never)]
 public class SepReaderState : SepReaderState<char>
 {
-    // Bound temporary join storage to 8 KiB on the stack; larger selections use the reader's pool.
-    internal const int StackallocColRangesMaxLength = 1024;
-
     // To avoid `call     CORINFO_HELP_GETSHARED_NONGCSTATIC_BASE`,
     // promote cache to member here.
     readonly string[] _singleCharToString = SepStringCache.SingleCharToString;
@@ -62,141 +61,7 @@ public class SepReaderState : SepReaderState<char>
         }
     }
 
-
     #region Col
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal sealed override ReadOnlySpan<char> GetColSpanProcessed(int index)
-    {
-        if (_colSpanFlags == UnescapeFlag) // Unquote/Unescape
-        {
-            ref var colInfos = ref Unsafe.As<int, SepColInfo>(ref MemoryMarshal.GetArrayDataReference(_colEndsOrColInfos));
-            var colStart = Unsafe.Add(ref colInfos, index).ColEnd + 1; // +1 since previous end
-            ref var colInfo = ref Unsafe.Add(ref colInfos, index + 1);
-            var (colEnd, quoteCountOrNegativeUnescapedLength) = colInfo;
-
-            A.Assert(colStart >= 0);
-            A.Assert(colEnd < _chars.Length);
-            A.Assert(colEnd >= colStart);
-
-            var colLength = colEnd - colStart;
-            ref var colRef = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_chars), colStart);
-            // Unescape if quotes found, negative and col has already been
-            // unescaped and the count is instead the new col length.
-            if (quoteCountOrNegativeUnescapedLength == 0 ||
-                (quoteCountOrNegativeUnescapedLength > 0 && colRef != SepDefaults.Quote))
-            {
-                return MemoryMarshal.CreateReadOnlySpan(ref colRef, colLength);
-            }
-            // From now on it is known the first char in col is a quote if not
-            // already unescaped. Optimize for common case of outermost quotes.
-            else if (quoteCountOrNegativeUnescapedLength == 2 &&
-                     Unsafe.Add(ref colRef, colLength - 1) == SepDefaults.Quote)
-            {
-                return MemoryMarshal.CreateReadOnlySpan(ref Unsafe.Add(ref colRef, 1), colLength - 2);
-            }
-            else if (quoteCountOrNegativeUnescapedLength < 0)
-            {
-                var unescapedLength = -quoteCountOrNegativeUnescapedLength;
-                return MemoryMarshal.CreateReadOnlySpan(ref colRef, unescapedLength);
-            }
-            else
-            {
-                // Unescape fully and in-place
-                var unescapedLength = SepUnescape.UnescapeInPlace(ref colRef, colLength);
-                colInfo.QuoteCount = -unescapedLength;
-                return MemoryMarshal.CreateReadOnlySpan(ref colRef, unescapedLength);
-            }
-        }
-        else
-        {
-            return GetColSpanTrimmed(index);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    ReadOnlySpan<char> GetColSpanTrimmed(int index)
-    {
-        if (_colSpanFlags == TrimOuterFlag)
-        {
-            // Using array indexing is slightly faster despite more code 🤔
-            var colEnds = _colEndsOrColInfos;
-            var colStart = colEnds[index] + 1; // +1 since previous end
-            var colEnd = colEnds[index + 1];
-
-            A.Assert(colStart >= 0);
-            A.Assert(colEnd < _chars.Length);
-            A.Assert(colEnd >= colStart);
-
-            var colLength = colEnd - colStart;
-            // Much better code generation given col span always inside buffer
-            scoped ref var colRef = ref Unsafe.Add(
-                ref MemoryMarshal.GetArrayDataReference(_chars), colStart);
-            colRef = ref TrimSpace(ref colRef, ref colLength);
-            return MemoryMarshal.CreateReadOnlySpan(ref colRef, colLength);
-        }
-        else
-        {
-            // Always certain unescaping here
-            A.Assert((_colSpanFlags & UnescapeFlag) != 0);
-
-            ref var colInfos = ref Unsafe.As<int, SepColInfo>(
-                ref MemoryMarshal.GetArrayDataReference(_colEndsOrColInfos));
-            var colStart = Unsafe.Add(ref colInfos, index).ColEnd + 1; // +1 since previous end
-            ref var colInfo = ref Unsafe.Add(ref colInfos, index + 1);
-            var (colEnd, quoteCountOrNegativeUnescapedLength) = colInfo;
-
-            A.Assert(colStart >= 0);
-            A.Assert(colEnd < _chars.Length);
-            A.Assert(colEnd >= colStart);
-
-            var colLength = colEnd - colStart;
-            scoped ref var colRef = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_chars), colStart);
-            if (quoteCountOrNegativeUnescapedLength < 0)
-            {
-                var unescapedLength = -quoteCountOrNegativeUnescapedLength;
-                return MemoryMarshal.CreateReadOnlySpan(ref colRef, unescapedLength);
-            }
-            if ((_colSpanFlags & TrimOuterFlag) != 0)
-            {
-                colRef = ref TrimSpace(ref colRef, ref colLength);
-            }
-            if (quoteCountOrNegativeUnescapedLength == 2 &&
-                colRef == SepDefaults.Quote && Unsafe.Add(ref colRef, colLength - 1) == SepDefaults.Quote)
-            {
-                colRef = ref Unsafe.Add(ref colRef, 1);
-                colLength -= 2;
-            }
-            else if (colLength > 0 && colRef == SepDefaults.Quote)
-            {
-                colLength = SepUnescape.TrimUnescapeInPlace(ref colRef, colLength);
-                // Skip trim/unescape next time if called multiple times
-                colInfo.QuoteCount = -colLength;
-                return MemoryMarshal.CreateReadOnlySpan(ref colRef, colLength);
-            }
-            if ((_colSpanFlags & TrimAfterUnescapeFlag) != 0)
-            {
-                colRef = ref TrimSpace(ref colRef, ref colLength);
-            }
-            return MemoryMarshal.CreateReadOnlySpan(ref colRef, colLength);
-        }
-    }
-
-    // Only trim the default space character no other whitespace characters
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    static ref char TrimSpace(ref char col, ref int length)
-    {
-        var start = 0;
-        while (start < length && Unsafe.Add(ref col, start) == SepDefaults.Space)
-        { start++; }
-
-        var end = length - 1;
-        while (end >= start && Unsafe.Add(ref col, end) == SepDefaults.Space)
-        { end--; }
-
-        length = end - start + 1;
-        return ref Unsafe.Add(ref col, start);
-    }
-
     internal string ToStringDefault(int index)
     {
         var span = GetColSpan(index);
@@ -385,17 +250,6 @@ public class SepReaderState : SepReaderState<char>
     }
 
     [SkipLocalsInit]
-    internal ReadOnlySpan<char> Join(ReadOnlySpan<int> colIndices, scoped ReadOnlySpan<char> separator)
-    {
-        var length = colIndices.Length;
-        if (length == 0) { return []; }
-        if (length == 1) { return GetColSpan(colIndices[0]); }
-        Span<SepRange> colRanges = length <= StackallocColRangesMaxLength ?
-            stackalloc SepRange[length] : _arrayPool.RentUniqueArrayAsSpan<SepRange>(length);
-        GetColRanges(colIndices, colRanges);
-        return Join(colRanges, separator);
-    }
-    [SkipLocalsInit]
     internal string JoinToString(ReadOnlySpan<int> colIndices, scoped ReadOnlySpan<char> separator)
     {
         var length = colIndices.Length;
@@ -438,15 +292,6 @@ public class SepReaderState : SepReaderState<char>
         return Path.Combine(paths);
     }
 #endif
-
-    void GetColRanges(ReadOnlySpan<int> colIndices, Span<SepRange> colRanges)
-    {
-        A.Assert(colIndices.Length == colRanges.Length);
-        for (var i = 0; i < colIndices.Length; i++)
-        {
-            colRanges[i] = GetColRange(colIndices[i]);
-        }
-    }
     #endregion
 
     #region Cols Range
@@ -539,16 +384,6 @@ public class SepReaderState : SepReaderState<char>
     }
 
     [SkipLocalsInit]
-    internal ReadOnlySpan<char> Join(int colStart, int colCount, scoped ReadOnlySpan<char> separator)
-    {
-        if (colCount == 0) { return []; }
-        if (colCount == 1) { return GetColSpan(colStart); }
-        Span<SepRange> colRanges = colCount <= StackallocColRangesMaxLength ?
-            stackalloc SepRange[colCount] : _arrayPool.RentUniqueArrayAsSpan<SepRange>(colCount);
-        GetColRanges(colStart, colRanges);
-        return Join(colRanges, separator);
-    }
-    [SkipLocalsInit]
     internal string JoinToString(int colStart, int colCount, scoped ReadOnlySpan<char> separator)
     {
         if (colCount == 0) { return string.Empty; }
@@ -588,25 +423,9 @@ public class SepReaderState : SepReaderState<char>
         return Path.Combine(paths);
     }
 #endif
-
-    void GetColRanges(int colStart, Span<SepRange> colRanges)
-    {
-        for (var i = 0; i < colRanges.Length; i++)
-        {
-            colRanges[i] = GetColRange(colStart + i);
-        }
-    }
     #endregion
 
     #region Join
-    ReadOnlySpan<char> Join(scoped Span<SepRange> colRanges, scoped ReadOnlySpan<char> separator)
-    {
-        var totalLength = JoinTotalLength(colRanges, separator.Length);
-        var join = _arrayPool.RentUniqueArrayAsSpan<char>(totalLength);
-        Join(_chars.AsSpan(), colRanges, separator, join);
-        return join;
-    }
-
     readonly ref struct JoinToStringState(ReadOnlySpan<SepRange> colRanges, ReadOnlySpan<char> separator)
     {
         public ReadOnlySpan<SepRange> ColRanges { get; } = colRanges;
@@ -656,38 +475,6 @@ public class SepReaderState : SepReaderState<char>
             chars.Slice(range.Start, range.Length);
     }
 #endif
-
-    static void Join(ReadOnlySpan<char> chars,
-        ReadOnlySpan<SepRange> colRanges, ReadOnlySpan<char> separator,
-        Span<char> join)
-    {
-        var separatorLength = separator.Length;
-        var spanIndex = 0;
-        for (var i = 0; i < colRanges.Length; i++)
-        {
-            var colRange = colRanges[i];
-            var colSpan = chars.Slice(colRange.Start, colRange.Length);
-            colSpan.CopyTo(join.Slice(spanIndex));
-            spanIndex += colSpan.Length;
-            if (i < colRanges.Length - 1)
-            {
-                separator.CopyTo(join.Slice(spanIndex));
-                spanIndex += separatorLength;
-            }
-        }
-        A.Assert(spanIndex == join.Length);
-    }
-
-    static int JoinTotalLength(ReadOnlySpan<SepRange> colRanges, int separatorLength)
-    {
-        var totalLength = 0;
-        for (var i = 0; i < colRanges.Length; i++)
-        {
-            totalLength += colRanges[i].Length;
-        }
-        totalLength += separatorLength * (colRanges.Length - 1);
-        return totalLength;
-    }
     #endregion
 
     internal override void DisposeManaged()

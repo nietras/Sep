@@ -210,6 +210,7 @@ public class SepReaderColTest
         [" \"a \"", "a "],
         ["\" a \" ", " a "],
         [" \" a a \" ", " a a "],
+        ["  \" a\"\"b \"  ", " a\"b "],
     ]);
 
     public static IEnumerable<object[]> UnescapeTrimAfterUnescapeQuotesData =>
@@ -221,6 +222,7 @@ public class SepReaderColTest
         ["\" a a \"", "a a"],
         ["\"a \" ", "a"],
         ["\"a \"  ", "a"],
+        ["\"  \"  ", ""],
         ["\"a \"\"\"  ", "a \""],
         ["\"\"\" a \"\"\"  ", "\" a \""],
         ["\"  \"\" a \"\"  \"  ", "\" a \""],
@@ -246,6 +248,7 @@ public class SepReaderColTest
         [" \" a \" ", "a"],
         [" \" a a \" ", "a a"],
         [" \"   a  a   \" ", "a  a"],
+        ["  \" a\"\"b \"  ", "a\"b"],
     ]);
 
     [TestMethod]

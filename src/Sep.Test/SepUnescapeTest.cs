@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics.Contracts;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace nietras.SeparatedValues.Test;
@@ -19,6 +20,7 @@ public class SepUnescapeTest
         ["\"a\"", "a"],
         ["\"a\"\"a\"", "a\"a"],
         ["\"a\"\"a\"\"a\"", "a\"a\"a"],
+        ["\"æ\"\"日本語\"", "æ\"日本語"],
         ["\"a\"a\"a\"", "aa\"a"],
         ["\"\" ", " "],
         ["\"a\" ", "a "],
@@ -46,6 +48,25 @@ public class SepUnescapeTest
         var actual = new string(dst.AsSpan(0, unescapedLength));
         Assert.AreEqual(expected, actual, src);
         Assert.AreEqual(src, chars);
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(UnescapeData))]
+    public void SepUnescapeTest_UnescapeInPlace_Utf8(string chars, string expected)
+    {
+        var bytes = Encoding.UTF8.GetBytes(chars);
+        var length = SepUnescape.UnescapeInPlace(ref bytes[0], bytes.Length);
+        Assert.IsTrue(bytes.AsSpan(0, length).SequenceEqual(Encoding.UTF8.GetBytes(expected)), chars);
+    }
+
+    [TestMethod]
+    public void SepUnescapeTest_TrimUnescapeInPlace_Utf8()
+    {
+        var bytes = "  \"  æ\"\"日本語  \"  ;next"u8.ToArray();
+        var end = bytes.AsSpan().IndexOf((byte)';') - 2;
+        var length = SepUnescape.TrimUnescapeInPlace(ref bytes[0], 3, end);
+        Assert.IsTrue(bytes.AsSpan(0, length).SequenceEqual("æ\"日本語"u8));
+        Assert.IsTrue(bytes.AsSpan(end).SequenceEqual("  ;next"u8));
     }
 
     [TestMethod]

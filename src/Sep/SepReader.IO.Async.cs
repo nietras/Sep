@@ -2,7 +2,6 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 #if !SYNC
 using System.Threading;
 using System.Threading.Tasks;
@@ -137,61 +136,8 @@ public sealed partial class SepReader
         CheckPoint($"{nameof(ParseNewRowsAsync)} BEGINNING");
 #endif
 
-        // Move data to start
-        if (_parsingRowCharsStartIndex > 0)
-        {
-            A.Assert(_parserOptionsBytes != 0);
-            var offset = _chars.MoveDataToStart(ref _parsingRowCharsStartIndex, ref _charsDataEnd, SepParserFactory.BestPaddingLength);
-
-            // Adjust parse start
-            A.Assert(_charsParseStart >= offset);
-            _charsParseStart -= offset;
-
-            A.Assert((_parsingRowColEndsOrInfosStartIndex + _parsingRowColCount + 1) * GetIntegersPerColInfo() <= _colEndsOrColInfos.Length);
-
-            // Adjust found current row col infos, note includes col count since +1
-            if (_colUnquoteUnescape == 0)
-            {
-                ref var colEndsRef = ref GetColsRefAs<int>();
-                for (var i = 0; i <= _parsingRowColCount; i++)
-                {
-                    ref var colEnd = ref Unsafe.Add(ref colEndsRef, i + _parsingRowColEndsOrInfosStartIndex);
-                    colEnd -= offset;
-                }
-            }
-            else
-            {
-                ref var colInfosRef = ref GetColsRefAs<SepColInfo>();
-                for (var i = 0; i <= _parsingRowColCount; i++)
-                {
-                    ref var colInfo = ref Unsafe.Add(ref colInfosRef, i + _parsingRowColEndsOrInfosStartIndex);
-                    colInfo.ColEnd -= offset;
-                }
-            }
-        }
-        if (_parsingRowColEndsOrInfosStartIndex > 0)
-        {
-            var intsPerColInfo = GetIntegersPerColInfo();
-            var colInfosSpan = _colEndsOrColInfos.AsSpan();
-            var length = (_parsingRowColCount + 1) * intsPerColInfo;
-            var source = colInfosSpan.Slice(_parsingRowColEndsOrInfosStartIndex * intsPerColInfo, length);
-            var destination = colInfosSpan.Slice(0, length);
-            source.CopyTo(destination);
-            _parsingRowColEndsOrInfosStartIndex = 0;
-        }
-
-        // Ensure start conditions
-        _colEndsOrColInfos[0] = -1;
-        if (_colUnquoteUnescape != 0)
-        {
-            // QuoteCount initialize hack
-            _colEndsOrColInfos[1] = 0;
-        }
-
-        // Reset
-#if DEBUG
-        _colEndsOrColInfos.AsSpan().Slice((_parsingRowColEndsOrInfosStartIndex + _parsingRowColCount) * GetIntegersPerColInfo() + GetIntegersPerColInfo()).Fill(-42);
-#endif
+        A.Assert(_parsingRowCharsStartIndex == 0 || _parserOptionsBytes != 0);
+        MovePartialRowToStart(SepParserFactory.BestPaddingLength);
 
         var endOfFile = false;
     LOOP:
@@ -223,26 +169,8 @@ public sealed partial class SepReader
 #endif
         if (endOfFile && _parsingRowCharsStartIndex < _charsDataEnd && _charsParseStart == _charsDataEnd)
         {
-            ++_parsingRowColCount;
-            var colInfoIndex = _parsingRowColEndsOrInfosStartIndex + _parsingRowColCount;
-            if (_colUnquoteUnescape == 0)
-            {
-                _colEndsOrColInfos[colInfoIndex] = _charsDataEnd;
-            }
-            else
-            {
-                Debug.Assert(_parserOptionsBytes != 0);
-                var quoteCount = (int)_parsingRowQuoteCount;
-                Unsafe.Add(ref Unsafe.As<int, SepColInfo>(ref MemoryMarshal.GetArrayDataReference(_colEndsOrColInfos)), colInfoIndex) =
-                    new(_charsDataEnd, quoteCount);
-            }
-            ++_parsingLineNumber;
-            _parsedRows[_parsedRowsCount] = new(_parsingLineNumber, _parsingRowColCount);
-            ++_parsedRowsCount;
-
-            _parsingRowColCount = 0;
-            _parsingRowColEndsOrInfosStartIndex = colInfoIndex + 1;
-            _parsingRowCharsStartIndex = _charsDataEnd;
+            Debug.Assert(_parserOptionsBytes != 0);
+            FinishLastRow();
             goto RETURN;
         }
         if (_parsedRowsCount <= 0) { goto LOOP; }

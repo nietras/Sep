@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Buffers;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -9,9 +10,13 @@ namespace nietras.SeparatedValues;
 
 readonly record struct SepRowInfo(int LineNumberTo, int ColCount);
 
+[EditorBrowsable(EditorBrowsableState.Never)]
 public closed class SepReaderState<TChar> : IDisposable
     where TChar : unmanaged, IEquatable<TChar>
 {
+    // Bound temporary join storage to 8 KiB on the stack; larger selections use the reader's pool.
+    internal const int StackallocColRangesMaxLength = 1024;
+
     internal SepReaderHeader _header = null!;
     internal bool _hasHeader;
     internal CultureInfo? _cultureInfo;
@@ -21,9 +26,6 @@ public closed class SepReaderState<TChar> : IDisposable
 
     internal TChar[] _chars = Array.Empty<TChar>();
     internal int _charsDataEnd = 0;
-    // Readers use one-element lookahead after carriage returns so that CRLF
-    // remains in one buffer. A repeated CR is retained for the next read.
-    internal bool _trailingCarriageReturn = false;
     internal int _charsParseStart = 0;
 
     internal int _parsingLineNumber = 1;
@@ -146,6 +148,117 @@ public closed class SepReaderState<TChar> : IDisposable
 #if DEBUG
         Array.Clear(array);
 #endif
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool HasParsedRows() => _parsedRowIndex < _parsedRowsCount;
+
+    internal void MovePartialRowToStart(int paddingLength)
+    {
+        if (_parsingRowCharsStartIndex > 0)
+        {
+            var offset = _chars.MoveDataToStart(ref _parsingRowCharsStartIndex, ref _charsDataEnd, paddingLength);
+
+            // Adjust parse start
+            A.Assert(_charsParseStart >= offset);
+            _charsParseStart -= offset;
+
+            A.Assert((_parsingRowColEndsOrInfosStartIndex + _parsingRowColCount + 1) * GetIntegersPerColInfo() <= _colEndsOrColInfos.Length);
+
+            // Adjust found current row col infos, note includes col count since +1
+            if (_colUnquoteUnescape == 0)
+            {
+                ref var colEndsRef = ref GetColsRefAs<int>();
+                for (var i = 0; i <= _parsingRowColCount; i++)
+                {
+                    ref var colEnd = ref Unsafe.Add(ref colEndsRef, i + _parsingRowColEndsOrInfosStartIndex);
+                    colEnd -= offset;
+                }
+            }
+            else
+            {
+                ref var colInfosRef = ref GetColsRefAs<SepColInfo>();
+                for (var i = 0; i <= _parsingRowColCount; i++)
+                {
+                    ref var colInfo = ref Unsafe.Add(ref colInfosRef, i + _parsingRowColEndsOrInfosStartIndex);
+                    colInfo.ColEnd -= offset;
+                }
+            }
+        }
+        if (_parsingRowColEndsOrInfosStartIndex > 0)
+        {
+            var intsPerColInfo = GetIntegersPerColInfo();
+            var colInfosSpan = _colEndsOrColInfos.AsSpan();
+            var length = (_parsingRowColCount + 1) * intsPerColInfo;
+            var source = colInfosSpan.Slice(_parsingRowColEndsOrInfosStartIndex * intsPerColInfo, length);
+            var destination = colInfosSpan.Slice(0, length);
+            source.CopyTo(destination);
+            _parsingRowColEndsOrInfosStartIndex = 0;
+        }
+
+        // Ensure start conditions
+        _colEndsOrColInfos[0] = -1;
+        if (_colUnquoteUnescape != 0)
+        {
+            // QuoteCount initialize hack
+            _colEndsOrColInfos[1] = 0;
+        }
+
+        // Reset
+#if DEBUG
+        _colEndsOrColInfos.AsSpan().Slice((_parsingRowColEndsOrInfosStartIndex + _parsingRowColCount) * GetIntegersPerColInfo() + GetIntegersPerColInfo()).Fill(-42);
+#endif
+    }
+
+    internal void FinishLastRow()
+    {
+        ++_parsingRowColCount;
+        var colInfoIndex = _parsingRowColEndsOrInfosStartIndex + _parsingRowColCount;
+        if (_colUnquoteUnescape == 0)
+        {
+            _colEndsOrColInfos[colInfoIndex] = _charsDataEnd;
+        }
+        else
+        {
+            var quoteCount = (int)_parsingRowQuoteCount;
+            Unsafe.Add(ref GetColsRefAs<SepColInfo>(), colInfoIndex) =
+                new(_charsDataEnd, quoteCount);
+        }
+        ++_parsingLineNumber;
+        _parsedRows[_parsedRowsCount] = new(_parsingLineNumber, _parsingRowColCount);
+        ++_parsedRowsCount;
+
+        _parsingRowColCount = 0;
+        _parsingRowColEndsOrInfosStartIndex = colInfoIndex + 1;
+        _parsingRowCharsStartIndex = _charsDataEnd;
+    }
+
+    internal void CheckColInfosCapacityMaybeDouble(int paddingLength)
+    {
+        // Potential end is current parsing end plus maximum col infos for next parse loop
+        var parsingRowColInfosEnd = _parsingRowColEndsOrInfosStartIndex + _parsingRowColCount;
+        var colInfosPotentialEnd = parsingRowColInfosEnd + paddingLength + ColEndsOrInfosExtraEndCount;
+        var colInfosLength = GetColInfosLength();
+        if (colInfosLength < colInfosPotentialEnd)
+        {
+            DoubleColInfosCapacityCopyState();
+        }
+    }
+
+    void DoubleColInfosCapacityCopyState()
+    {
+        var previousColEnds = _colEndsOrColInfos;
+        _colEndsOrColInfos = ArrayPool<int>.Shared.Rent(_colEndsOrColInfos.Length * 2);
+
+        var factor = GetIntegersPerColInfo();
+        A.Assert(factor > 0);
+        // + 1 since one more for start col
+        var lengthInIntegers = (_parsingRowColEndsOrInfosStartIndex + _parsingRowColCount + 1) * factor;
+
+        var previousColEndsSpan = previousColEnds.AsSpan().Slice(0, lengthInIntegers);
+        var newColEndsSpan = _colEndsOrColInfos.AsSpan().Slice(0, lengthInIntegers);
+        previousColEndsSpan.CopyTo(newColEndsSpan);
+        ArrayPool<int>.Shared.Return(previousColEnds);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -274,7 +387,100 @@ public closed class SepReaderState<TChar> : IDisposable
         return GetColSpanProcessed(index);
     }
 
-    internal abstract ReadOnlySpan<TChar> GetColSpanProcessed(int index);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    ReadOnlySpan<TChar> GetColSpanProcessed(int index)
+    {
+        if (_colSpanFlags != UnescapeFlag) { return GetColSpanTrimmed(index); }
+
+        ref var colInfos = ref GetColsRefAs<SepColInfo>();
+        var colStart = Unsafe.Add(ref colInfos, index).ColEnd + 1;
+        ref var colInfo = ref Unsafe.Add(ref colInfos, index + 1);
+        var (colEnd, quoteCount) = colInfo;
+        A.Assert(colStart >= 0 && colStart <= colEnd && colEnd < _chars.Length);
+
+        var length = colEnd - colStart;
+        ref var col = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_chars), colStart);
+        var quote = SepAscii<TChar>.Quote;
+        if (quoteCount == 0 || (quoteCount > 0 && !col.Equals(quote)))
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref col, length);
+        }
+        if (quoteCount == 2 && Unsafe.Add(ref col, length - 1).Equals(quote))
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref Unsafe.Add(ref col, 1), length - 2);
+        }
+        if (quoteCount < 0)
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref col, ~quoteCount);
+        }
+        length = SepUnescape.UnescapeInPlace(ref col, length);
+        colInfo.QuoteCount = ~length;
+        return MemoryMarshal.CreateReadOnlySpan(ref col, length);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    ReadOnlySpan<TChar> GetColSpanTrimmed(int index)
+    {
+        if (_colSpanFlags == TrimOuterFlag)
+        {
+            var colEnds = _colEndsOrColInfos;
+            var start = colEnds[index] + 1;
+            var end = colEnds[index + 1];
+            A.Assert(start >= 0 && start <= end && end < _chars.Length);
+
+            ref var chars = ref MemoryMarshal.GetArrayDataReference(_chars);
+            TrimSpace(ref chars, ref start, ref end);
+            return MemoryMarshal.CreateReadOnlySpan(ref Unsafe.Add(ref chars, start), end - start);
+        }
+
+        A.Assert((_colSpanFlags & UnescapeFlag) != 0);
+        ref var colInfos = ref GetColsRefAs<SepColInfo>();
+        var colStart = Unsafe.Add(ref colInfos, index).ColEnd + 1;
+        ref var colInfo = ref Unsafe.Add(ref colInfos, index + 1);
+        var (colEnd, quoteCount) = colInfo;
+        A.Assert(colStart >= 0 && colStart <= colEnd && colEnd < _chars.Length);
+
+        ref var col = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_chars), colStart);
+        if (quoteCount < 0)
+        {
+            return MemoryMarshal.CreateReadOnlySpan(ref col, ~quoteCount);
+        }
+
+        var from = 0;
+        var to = colEnd - colStart;
+        if ((_colSpanFlags & TrimOuterFlag) != 0)
+        {
+            TrimSpace(ref col, ref from, ref to);
+        }
+        var trimAfter = (_colSpanFlags & TrimAfterUnescapeFlag) != 0;
+        var quote = SepAscii<TChar>.Quote;
+        if (from < to && Unsafe.Add(ref col, from).Equals(quote))
+        {
+            ++from;
+            if (quoteCount == 2 && Unsafe.Add(ref col, to - 1).Equals(quote))
+            {
+                --to;
+            }
+            else
+            {
+                var length = trimAfter
+                    ? SepUnescape.TrimUnescapeInPlace(ref col, from, to)
+                    : SepUnescape.UnescapeInPlace(ref col, from, to);
+                colInfo.QuoteCount = ~length;
+                return MemoryMarshal.CreateReadOnlySpan(ref col, length);
+            }
+        }
+        if (trimAfter) { TrimSpace(ref col, ref from, ref to); }
+        return MemoryMarshal.CreateReadOnlySpan(ref Unsafe.Add(ref col, from), to - from);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static void TrimSpace(ref TChar chars, ref int start, ref int end)
+    {
+        var space = SepAscii<TChar>.Space;
+        while (start < end && Unsafe.Add(ref chars, start).Equals(space)) { ++start; }
+        while (end > start && Unsafe.Add(ref chars, end - 1).Equals(space)) { --end; }
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal SepRange GetColRange(int index)
@@ -305,6 +511,88 @@ public closed class SepReaderState<TChar> : IDisposable
         var colStart = typeof(TChar) == typeof(char) ? (int)(byteOffset >> 1) : (int)byteOffset;
         return new(colStart, colSpan.Length);
     }
+
+    #region Join
+    [SkipLocalsInit]
+    internal ReadOnlySpan<TChar> Join(ReadOnlySpan<int> colIndices, scoped ReadOnlySpan<TChar> separator)
+    {
+        var length = colIndices.Length;
+        if (length == 0) { return []; }
+        if (length == 1) { return GetColSpan(colIndices[0]); }
+        Span<SepRange> colRanges = length <= StackallocColRangesMaxLength ?
+            stackalloc SepRange[length] : _arrayPool.RentUniqueArrayAsSpan<SepRange>(length);
+        GetColRanges(colIndices, colRanges);
+        return Join(colRanges, separator);
+    }
+
+    internal void GetColRanges(ReadOnlySpan<int> colIndices, Span<SepRange> colRanges)
+    {
+        A.Assert(colIndices.Length == colRanges.Length);
+        for (var i = 0; i < colIndices.Length; i++)
+        {
+            colRanges[i] = GetColRange(colIndices[i]);
+        }
+    }
+
+    [SkipLocalsInit]
+    internal ReadOnlySpan<TChar> Join(int colStart, int colCount, scoped ReadOnlySpan<TChar> separator)
+    {
+        if (colCount == 0) { return []; }
+        if (colCount == 1) { return GetColSpan(colStart); }
+        Span<SepRange> colRanges = colCount <= StackallocColRangesMaxLength ?
+            stackalloc SepRange[colCount] : _arrayPool.RentUniqueArrayAsSpan<SepRange>(colCount);
+        GetColRanges(colStart, colRanges);
+        return Join(colRanges, separator);
+    }
+
+    internal void GetColRanges(int colStart, Span<SepRange> colRanges)
+    {
+        for (var i = 0; i < colRanges.Length; i++)
+        {
+            colRanges[i] = GetColRange(colStart + i);
+        }
+    }
+
+    ReadOnlySpan<TChar> Join(scoped Span<SepRange> colRanges, scoped ReadOnlySpan<TChar> separator)
+    {
+        var totalLength = JoinTotalLength(colRanges, separator.Length);
+        var join = _arrayPool.RentUniqueArrayAsSpan<TChar>(totalLength);
+        Join(_chars.AsSpan(), colRanges, separator, join);
+        return join;
+    }
+
+    internal static void Join(ReadOnlySpan<TChar> chars,
+        ReadOnlySpan<SepRange> colRanges, ReadOnlySpan<TChar> separator,
+        Span<TChar> join)
+    {
+        var separatorLength = separator.Length;
+        var spanIndex = 0;
+        for (var i = 0; i < colRanges.Length; i++)
+        {
+            var colRange = colRanges[i];
+            var colSpan = chars.Slice(colRange.Start, colRange.Length);
+            colSpan.CopyTo(join.Slice(spanIndex));
+            spanIndex += colSpan.Length;
+            if (i < colRanges.Length - 1)
+            {
+                separator.CopyTo(join.Slice(spanIndex));
+                spanIndex += separatorLength;
+            }
+        }
+        A.Assert(spanIndex == join.Length);
+    }
+
+    internal static int JoinTotalLength(ReadOnlySpan<SepRange> colRanges, int separatorLength)
+    {
+        var totalLength = 0;
+        for (var i = 0; i < colRanges.Length; i++)
+        {
+            totalLength += colRanges[i].Length;
+        }
+        totalLength += separatorLength * (colRanges.Length - 1);
+        return totalLength;
+    }
+    #endregion
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseFastFloat<T>(ReadOnlySpan<TChar> span, TChar decimalSeparator,

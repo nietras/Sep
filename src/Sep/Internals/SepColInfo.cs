@@ -2,6 +2,7 @@
 
 namespace nietras.SeparatedValues;
 
+// After in-place unescaping QuoteCount holds ~length, negative even for an empty result.
 record struct SepColInfo(int ColEnd, int QuoteCount)
 {
     public override string ToString() => $"({ColEnd}, {QuoteCount})";

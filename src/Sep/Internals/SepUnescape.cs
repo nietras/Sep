@@ -1,55 +1,48 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using static System.Runtime.CompilerServices.Unsafe;
 
 namespace nietras.SeparatedValues;
 
 static class SepUnescape
 {
-    internal static int UnescapeInPlace(ref char charRef, int length)
+    internal static int UnescapeInPlace<TChar>(ref TChar charRef, int length)
+        where TChar : unmanaged, IEquatable<TChar> =>
+        UnescapeInPlace(ref charRef, 1, length);
+
+    // Read from just past the opening quote, but always write at the original
+    // column start so repeated access only needs the cached length.
+    internal static int UnescapeInPlace<TChar>(ref TChar charRef, int start, int end)
+        where TChar : unmanaged, IEquatable<TChar>
     {
+        var quoteChar = SepAscii<TChar>.Quote;
         nint unescapedLength = 0;
-        nint quoteCount = 1; // We start just past first quote
-        for (var i = 1; i < length; i++)
+        nint quoteCount = 1;
+        for (var i = start; i < end; i++)
         {
             var c = Add(ref charRef, i);
             Add(ref charRef, unescapedLength) = c;
-            nint quote = c == SepDefaults.Quote ? 1 : 0;
+            nint quote = c.Equals(quoteChar) ? 1 : 0;
             nint notQuote = quote ^ 1;
             quoteCount += quote;
             nint increment = quoteCount & 1 | notQuote;
             unescapedLength += increment;
         }
-        for (var i = unescapedLength; i < length; i++)
+        for (var i = unescapedLength; i < end; i++)
         {
-            Add(ref charRef, i) = SepDefaults.Quote;
+            Add(ref charRef, i) = quoteChar;
         }
         return (int)unescapedLength;
     }
 
-    internal static int TrimUnescapeInPlace(ref char charRef, int length)
+    internal static int TrimUnescapeInPlace<TChar>(ref TChar charRef, int start, int end)
+        where TChar : unmanaged, IEquatable<TChar>
     {
-        nint unescapedLength = 0;
-        nint quoteCount = 1; // We start just past first quote
-        nint i = 1;
-        for (; i < length && Add(ref charRef, i) == SepDefaults.Space; i++) { }
-        for (; i < length; i++)
-        {
-            var c = Add(ref charRef, i);
-            Add(ref charRef, unescapedLength) = c;
-            nint quote = c == SepDefaults.Quote ? 1 : 0;
-            nint notQuote = quote ^ 1;
-            quoteCount += quote;
-            nint increment = quoteCount & 1 | notQuote;
-            unescapedLength += increment;
-        }
-        for (i = unescapedLength; i < length; i++)
-        {
-            Add(ref charRef, i) = SepDefaults.Quote;
-        }
-        for (; unescapedLength > 0 && Add(ref charRef, unescapedLength - 1) == SepDefaults.Space;
-             --unescapedLength)
-        { }
-        return (int)unescapedLength;
+        var space = SepAscii<TChar>.Space;
+        while (start < end && Add(ref charRef, start).Equals(space)) { ++start; }
+        var length = UnescapeInPlace(ref charRef, start, end);
+        while (length > 0 && Add(ref charRef, length - 1).Equals(space)) { --length; }
+        return length;
     }
 
     [ExcludeFromCodeCoverage] // Trial

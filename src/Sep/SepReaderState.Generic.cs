@@ -59,6 +59,7 @@ public closed class SepReaderState<TChar> : IDisposable
     internal SepRowInfo[] _parsedRows = ArrayPool<SepRowInfo>.Shared.Rent(ParsedRowsLength);
     internal int _parsedRowsCount = 0;
     internal int _parsedRowIndex = 0;
+    internal int _rowIndex = -1;
 
     // Intentional no-previous-row sentinel: advancing adds count + 1, so the
     // first offset stays zero and therefore must be minus one before a row.
@@ -66,8 +67,6 @@ public closed class SepReaderState<TChar> : IDisposable
     internal int _currentRowColEndsOrInfosOffset = 0;
     internal int _currentRowLineNumberFrom = 1;
     internal int _currentRowLineNumberTo = 1;
-
-    internal int _rowIndex = -1;
 
 #pragma warning disable CA2213 // Disposable fields should be disposed
     internal SepArrayPoolAccessIndexed _arrayPool = null!;

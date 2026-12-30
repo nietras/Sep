@@ -103,6 +103,7 @@ public closed class SepReaderState<TChar> : IDisposable
         A.Assert((_rowIndex == 0 && _hasHeader && _parsedRowIndex == 1) || _parsedRowIndex == 0);
         A.Assert(_parsedRowIndex <= _parsedRowsCount);
 
+        other._rowIndex = _rowIndex;
         other._parsedRowIndex = _parsedRowIndex;
         other._parsedRowsCount = _parsedRowsCount;
         other._currentRowColCount = _currentRowColCount;
@@ -132,7 +133,7 @@ public closed class SepReaderState<TChar> : IDisposable
         var colInfosCount = (_parsingRowColCount + 1) * intsPerColInfo;
         Array.Copy(other._colEndsOrColInfos, colInfosStart, _colEndsOrColInfos, colInfosStart, colInfosCount);
 
-        _rowIndex += _parsedRowsCount;
+        _rowIndex += _parsedRowsCount - _parsedRowIndex;
         _parsedRowIndex = 0;
         _parsedRowsCount = 0;
     }

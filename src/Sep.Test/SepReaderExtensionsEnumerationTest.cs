@@ -26,6 +26,30 @@ public class SepReaderExtensionsEnumerationTest
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    public void SepReaderExtensionsEnumerationTest_ParallelEnumerate_RowIndex(bool hasHeader)
+    {
+        var csv = string.Join('\n', Enumerable.Range(0, TotalRowCount));
+        var options = Sep.Reader(o => o with { HasHeader = hasHeader, InitialBufferLength = 128 });
+        var expected = Enumerable.Range(0, TotalRowCount).Skip(hasHeader ? 1 : 0).ToArray();
+
+        using var reader = options.FromText(csv);
+        var actual = reader.ParallelEnumerate(row => row.RowIndex, degreeOfParallelism: 2).ToArray();
+        CollectionAssert.AreEqual(expected, actual);
+
+        using var filteredReader = options.FromText(csv);
+        var filtered = filteredReader.ParallelEnumerate<int>(TrySelectEven, degreeOfParallelism: 2).ToArray();
+        CollectionAssert.AreEqual(expected.Where(i => i % 2 == 0).ToArray(), filtered);
+
+        static bool TrySelectEven(SepReader.Row row, out int index)
+        {
+            index = row.RowIndex;
+            return row[0].Parse<int>() % 2 == 0;
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     public void SepReaderExtensionsEnumerationTest_ParallelEnumerate_QuoteContinuation(bool unescape)
     {
         var expected = new List<string>();
